@@ -2,7 +2,7 @@
 """Deterministic offline Regents Cloak inference-rail compatibility advisor.
 
 Standard library only. Mirrors §4.1 and §4.2 of references/full-skill.md (verified
-against regents-ai/cloak origin/main c699dcd9 + origin/beta 29151ab8).
+against regents-ai/cloak origin/main c699dcd9 + origin/beta 87709abd).
 
 Usage:
     python3 scripts/route_advisor.py --example

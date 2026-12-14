@@ -5,7 +5,7 @@ Detects host OS, installed `cloak` binary and CLI flavor (macOS Swift 13-cmd vs.
 Windows/Linux Rust 32-cmd on origin/main / 34-cmd on origin/beta with `pearl` + `bench`),
 control socket/pipe presence, optional localhost Cloak Incognito gateway reachability
 (127.0.0.1:<port>), and platform capability posture (verified against origin/main c699dcd9
-+ origin/beta 29151ab8). Makes zero mutations, refuses HTTP redirects off loopback, and
++ origin/beta 87709abd). Makes zero mutations, refuses HTTP redirects off loopback, and
 never prints secret values.
 
 Usage:
@@ -37,12 +37,19 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
         "shell": "native SwiftUI/AppKit (Apple Silicon)",
         "note": (
             "macOS is the primary and most stable Cloak build (Stable 0.10.10-919, 0.11.0 Beta line, "
-            "Sparkle delta updates, Apple notarization, all 6 on-demand runtime packs including Aztec Stage 1A)."
+            "Sparkle delta updates, Apple notarization, all on-demand runtime packs including Aztec Stage 1A/1B "
+            "and origin/beta macOS 26.2+ Seatbelt mlx_serve)."
         ),
         "capabilities": {
             "zkapi_anon_inference": True,
             "sealed_linux_vm": "full (Apple Virtualization.framework, Pack linux_vm)",
-            "local_engines": ["vmlx-swift (MLX)", "nanoattention", "Metal llama.cpp + libmtmd", "Apple Foundation"],
+            "local_engines": [
+                "vmlx-swift (MLX)",
+                "mlx_serve (origin/beta macOS 26.2+ Seatbelt)",
+                "nanoattention",
+                "Metal llama.cpp + libmtmd",
+                "Apple Foundation",
+            ],
             "on_demand_runtime_packs": [
                 "vmlx",
                 "linux_vm",
@@ -50,6 +57,7 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
                 "anon_funds_zcash",
                 "anon_funds_aztec",
                 "orbio_incognito",
+                "mlx_serve (origin/beta, macOS 26.2+)",
             ],
             "openface_swarm_p2p": "enabled (macOS Seatbelt sandbox-exec)",
             "aztec_stage1a_sandbox": True,
