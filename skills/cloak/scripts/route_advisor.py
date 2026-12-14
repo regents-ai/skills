@@ -2,7 +2,7 @@
 """Deterministic offline Regents Cloak inference-rail compatibility advisor.
 
 Standard library only. Mirrors §4.1 and §4.2 of references/full-skill.md (verified
-against regents-ai/cloak origin/main c699dcd9 + origin/beta 87709abd).
+against regents-ai/cloak origin/main 5655ab48 [0.11.0-1115 Mac Beta] + origin/beta 4c79328c).
 
 Usage:
     python3 scripts/route_advisor.py --example
@@ -369,7 +369,7 @@ RAILS: tuple[RailSpec, ...] = (
     ),
     RailSpec(
         id="pearl",
-        name="Pearl Inference (origin/beta — Global/EU/Custom residency)",
+        name="Pearl Inference (0.11.0 Beta — Global/EU/Custom residency)",
         release_status="origin_beta",
         min_profile="privateCloud",
         os_support=("macos", "windows", "linux"),
@@ -384,11 +384,11 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Pearl sees plaintext over HTTPS (opt-in pearl_tor); account-linked sk-prl-infapi-* key; StorePromptsPosture defaults to UnknownUserDeclared.",
-        caveats="Live on origin/beta (ef7a5465): adds POST /v1/completions, persisted Global/EU/Custom residency & pearl_tor, strict dynamic GET /models (no fallback), zero cross-provider failover; Workspace UI is macOS-only.",
+        caveats="Live on 0.11.0-1115 Mac Beta (origin/main @ 5655ab48; Pearl v2 on origin/beta @ 4c79328c): adds POST /v1/completions, persisted Global/EU/Custom residency & pearl_tor, 422 capability guards, 4 MiB SSE cap, strict dynamic GET /models, zero cross-provider failover; Workspace UI is macOS-only.",
     ),
     RailSpec(
         id="malibu",
-        name="Malibu Cloud (origin/beta — https://api.malibu.tech/v1)",
+        name="Malibu Cloud (0.11.0 Beta — https://api.malibu.tech/v1)",
         release_status="origin_beta",
         min_profile="privateCloud",
         os_support=("macos", "windows", "linux"),
@@ -403,7 +403,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Serving hosts see plaintext (non-TEE; all_verified covers weight hashes only); account-linked mp_* Keychain API key.",
-        caveats="Live on origin/beta (47d14dd4): privateCloudOnly, default glm-5.3-flash-uncensored, enforces n=1 (400 malibu_unsupported_n); Host Workbench UI is macOS-only.",
+        caveats="Live on 0.11.0-1115 Mac Beta (origin/main @ 5655ab48): privateCloudOnly, default glm-5.3-flash-uncensored, enforces n=1 (400 malibu_unsupported_n); Host Workbench UI is macOS-only.",
     ),
 )
 

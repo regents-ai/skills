@@ -2,10 +2,11 @@
 """Read-only local Regents Cloak environment probe. Standard library only.
 
 Detects host OS, installed `cloak` binary and CLI flavor (macOS Swift 13-cmd vs.
-Windows/Linux Rust 32-cmd on origin/main / 34-cmd on origin/beta with `pearl` + `bench`),
+Windows/Linux Rust 32-cmd baseline / 34-cmd on 0.11.0-1115 origin/main with `pearl` + `bench` /
+36-cmd on Section 3 origin/beta with `home` + `capabilities`),
 control socket/pipe presence, optional localhost Cloak Incognito gateway reachability
-(127.0.0.1:<port>), and platform capability posture (verified against origin/main c699dcd9
-+ origin/beta 87709abd). Makes zero mutations, refuses HTTP redirects off loopback, and
+(127.0.0.1:<port>), and platform capability posture (verified against origin/main 5655ab48
++ origin/beta 4c79328c). Makes zero mutations, refuses HTTP redirects off loopback, and
 never prints secret values.
 
 Usage:
@@ -94,12 +95,12 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
             "sealed_linux_vm": "partial (Hyper-V HCS requires Win 10/11 >=19041 + VirtualMachinePlatform + Hyper-V Administrators; no zkAPI disk)",
             "local_engines": ["llama-server (CPU + Vulkan + mtmd.dll)"],
             "on_demand_runtime_packs": [],
-            "openface_swarm_p2p": "disabled fail-closed (job-only-unconfined; HTTPS + offline snapshot only)",
+            "openface_swarm_p2p": "disabled fail-closed on 0.11.0-1115; enabled via cloak-win-sandbox AppContainer on origin/beta (4c79328c) when supported",
             "aztec_stage1a_sandbox": False,
             "auto_updates": "Tauri updater (Minisign Ed25519 feed; beta .exe currently unsigned)",
             "gateway_healthz": True,
             "os_automation": ["Windows Hello", "HKCU Run --background", "Named Pipe control"],
-            "work_and_science_ui": ["Taskmarket", "Arkhai basic quote planner", "Antscan Network (read-only)"],
+            "work_and_science_ui": ["Taskmarket", "Yukon Work tab (origin/beta)", "Arkhai basic quote planner", "Antscan Network (read-only)"],
         },
     },
     "linux": {
@@ -120,7 +121,7 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
             "auto_updates": "manual only (packages unsigned; verify SHA256SUMS)",
             "gateway_healthz": True,
             "os_automation": ["cloak service (systemd --user)", "cloak quickbar/wheel (Wayland)", "Polkit + SO_PEERCRED"],
-            "work_and_science_ui": ["Taskmarket", "Arkhai basic quote planner", "Antscan Network (read-only)"],
+            "work_and_science_ui": ["Taskmarket", "Yukon Work tab (origin/beta)", "Arkhai basic quote planner", "Antscan Network (read-only)"],
         },
     },
 }
@@ -176,9 +177,13 @@ def detect_cli_flavor(binary: str | None) -> dict[str, Any]:
     )
     has_pearl = bool(re.search(r"^\s+pearl\b", help_text, re.M))
     has_bench = bool(re.search(r"^\s+bench\b", help_text, re.M))
+    has_home = bool(re.search(r"^\s+home\b", help_text, re.M))
+    has_capabilities = bool(re.search(r"^\s+capabilities\b", help_text, re.M))
     if has_serve:
-        if has_pearl and has_bench:
-            flavor = "rust_cloak_cli_34cmd_beta"
+        if has_home and has_capabilities:
+            flavor = "rust_cloak_cli_36cmd_beta"
+        elif has_pearl and has_bench:
+            flavor = "rust_cloak_cli_34cmd_main"
         elif has_pearl:
             flavor = "rust_cloak_cli_33cmd_pearl"
         else:
@@ -202,6 +207,8 @@ def detect_cli_flavor(binary: str | None) -> dict[str, Any]:
             "models",
             "pearl",
             "bench",
+            "home",
+            "capabilities",
             "siwa",
             "trust",
             "service",
