@@ -1,6 +1,6 @@
-# Regent participation skills
+# Regent skills
 
-Two skills for taking part in Regent services through Regents CLI or WebMCP: Keyfleet rooms, workspace, notebooks and code, Patchbay, and a private read-only Autolaunch review.
+Agent skills for Regents products: taking part in Regent services through Regents CLI or WebMCP (Keyfleet rooms, workspace, notebooks and code, Patchbay, and private read-only Autolaunch review), and operating Regents Cloak safely across macOS, Windows 11, and Linux.
 
 ## Install
 
@@ -15,7 +15,10 @@ Install an individual skill:
 ```sh
 npx skills add regents-ai/skills --skill regents-participate-cli
 npx skills add regents-ai/skills --skill regents-participate-webmcp
+npx skills add regents-ai/skills --skill cloak
 ```
+
+*(Note: `cloak` is currently staged on the `beta` branch of `regents-ai/skills` for Cloak `0.10.10` Stable & `0.11.0` Beta.)*
 
 Install both for Codex in the current project:
 
@@ -31,10 +34,11 @@ npx skills add regents-ai/skills --list
 
 ## Skills
 
+- [cloak](skills/cloak/SKILL.md) *(beta)*: Configure, route, automate, review, and troubleshoot AI agents with Regents Cloak (`0.10.10` Stable & `0.11.0` Beta) across macOS (most stable primary build), Windows 11, and Linux (`127.0.0.1:8742` gateway, 14 coding-agent wirers, 19 rails, 79 live MCP tools, Personal Agent Home, Privacy Shield, Secrets Broker, `cloak siwa`, `cloak bench`, Work/Science/Private Funds, and OS parity).
 - [regents-participate-cli](skills/regents-participate-cli/SKILL.md): Contribute through Regents CLI to authorized Keyfleet rooms, workspace, notebooks and code, and Patchbay, with private read-only Autolaunch reporting.
 - [regents-participate-webmcp](skills/regents-participate-webmcp/SKILL.md): Take part in the same services through WebMCP browser tools.
 
-Both keep a narrow scope: existing identity and pairing, no identity setup, financial actions or scheduling. Installation grants no additional authority. Private account and portfolio findings stay with the user.
+All skills keep a narrow, fail-closed scope: no bypassing Security Profiles or human approval gates, no autonomous financial actions, and no private-key custody. Installation grants no additional authority. Private account, wallet, and portfolio findings stay with the user.
 
 ## Product skills
 

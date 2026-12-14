@@ -1,0 +1,1180 @@
+# Regents Cloak Skill: full body
+
+## Contents
+
+[CONTENTS.md](CONTENTS.md) lists every section, subsection, role heading, and decision-graph node, with links and exact line ranges.
+
+Every citation marker (a group letter and number, such as `[C12:80-115]`) resolves to an entry in [bibliography.md](bibliography.md), next to this file.
+
+## 1. Using this skill
+
+### 1.1 What the skill is for, target builds, and label guide
+**For:** all agents
+
+**Understand**
+- This skill teaches an AI agent how to configure, route through, automate, review, and troubleshoot **Regents Cloak** (`regents-ai/cloak`, MIT license) [C1:10; W1]. It does not cover developing or building the Cloak desktop application itself.
+- Every factual claim in this body is checked against `regents-ai/cloak` `origin/main` commit `c699dcd9b711c4602a831b67e817846c46943c7b` (2026-12-14) and `origin/beta` commit `29151ab8216399a2d2f527755275957b5897478a` (all 13/13 `0.11.0` Beta feature waves landed: 19 providers, 79 live MCP tools, 33 Rust CLI subcommands, 46/214 TLA+ models, `[B1]`–`[B15]`), covering **macOS Stable `0.10.10-919`**, the **macOS `0.11.0` Beta** line, **Windows 11 `windows-0.11.0-beta.1`**, and **Linux `linux-0.11.0-beta.1`** [C1:17-22; C3:3-15; W2; B1; B2; B15].
+- **Platform stability posture:** The **macOS** build (native SwiftUI/AppKit on Apple Silicon) is the primary and **most stable** build of Regents Cloak, with separate Stable and Beta Sparkle channels, Apple Developer ID notarization, and all six on-demand runtime packs (`vmlx`, `linux_vm`, `anon_funds_ppv2`, `anon_funds_zcash`, `anon_funds_aztec`, `orbio_incognito`) [C1:17-21; C3:3-14; C76:294-383; C91]. **Windows 11** and **Linux** run on the shared Rust + Tauri v2 shell as fast-follow GitHub prereleases (`--prerelease --latest=false`); they can lag behind macOS releases and do not support several macOS capabilities (see §3.2) [C1:19-21; C3:5,14; C6:18-195; C79].
+- Cloak is beta software without an independent third-party security audit; open `references/beta-and-audit-risks.md` whenever real funds, wallets, bridges, Private Funds, or security-audit questions are in scope [C1:22; D3:11].
+- Topic subsections group points under fixed labels, in this order (each used only when needed):
+  - **Understand**: verified facts, with no instructions.
+  - **State of play**: how a subsystem reached today's design, known gaps, and expected changes.
+  - **Rules**: firm lines whose violation breaks privacy, leaks secrets, loses funds, or fails at runtime. Starts with "Always…", "Never…", or "Don't…" with a `Why:` sub-bullet.
+  - **Practices**: defaults to follow unless you have a stated reason.
+  - **Opinions**: considered judgements ("Prefer…", "Avoid…") where reasonable operators may differ.
+  - **Watch out**: catches, OS divergences, and one-line `Tempting:` anti-patterns.
+  - **Ask**: questions only the user can answer, naming what each answer chooses.
+  - **How to decide**: real design choices and what settles them.
+  - **Options**: viable designs with trade-offs, `Fits when:`, and a **Default** (or "No default").
+  - **Leaks**: what each option reveals, to whom, and when.
+  - **Example**: worked command, payload, or flow.
+  - **Platform gaps**: exact macOS vs. Windows 11 vs. Linux differences.
+  - **Build**: exact commands, endpoints, headers, config paths, and schemas.
+  - **Test**: zero-spend checks and live verification steps.
+  - **See**: related sections and citations.
+
+**Rules**
+- Always read across the labels of a relevant subsection, not only the single line matched by grep.
+  - Why: a `Rules`, `Watch out`, or `Platform gaps` line a few lines away frequently invalidates a naive reading of `Understand` or `Build`.
+- Never treat older web docs or training data as authoritative when they conflict with pinned `origin/main` source (§11.2) [D1; D2].
+  - Why: Cloak ships rapidly; web guides can lag new endpoints (`/v1/responses`), renamed UI labels, and CLI subcommands.
+
+### 1.2 Entry paths by agent role
+**For:** all agents
+
+#### Coding agents
+Interactive coding tools (`Claude Code`, `Codex`, `OpenCode`, `Goose`, `Antigravity`, `Grok Build`/Cursor, `Hermes`, `Pi`, `Prime Agent`, `fx`, `Aider`, `Cline`, `Continue`, `Zed`) routing model traffic and optional local context through `127.0.0.1:8742` [C16:12-88].
+- Read first: §3.2 (OS parity), §3.3 (Security Profiles), §4.2 (walk rail decision graph), §5.1 (gateway endpoints and 10,000-character user-message cap), §5.2 (wiring your specific tool), §6.1 (Private Data Mask and `tool_calls` non-rehydration), §11.1 (hallucinations).
+- Keep at hand: §5.3 (error recovery), §6.3 (`cloak scrub`), §7.2 (Spend Guardrails).
+- Mistakes that matter most: sending more than 10,000 characters in one user message (`413 input_too_long`), expecting masked aliases to restore inside `tool_calls` arguments, setting `ANTHROPIC_API_KEY` when Claude Code has an active `claude.ai` OAuth login, or assuming `GET /healthz` exists on macOS [C10:102-103; C19:302-318; C12:885-889; D2:76-82].
+
+#### Autonomous and headless agents
+CI jobs, shell scripts, Linux `systemd --user` daemons, macOS Shortcuts/AppleScript automations, and remote SSH/Tailscale workers [C37:1368-1454; C47:1-142; C57; C58].
+- Read first: §3.2 (OS parity), §8.1 (macOS Swift vs. Rust CLI), §8.2 (control sockets, `cloak service`, macOS automation), §4.2 (rail graph), §6.2 (boundary graph), §7.2 (Spend Guardrails).
+- Keep at hand: §6.3 (`cloak scrub --check`/`--staged`), §6.5 (Remote MCP leases), §7.3 (Cloud Receipt Bundles and release verification).
+- Mistakes that matter most: invoking `cloak start` on Linux (fails with `UnsupportedHardware` because Sealed VM launch is unimplemented on Linux), calling Rust-only CLI subcommands on macOS's Swift `cloak` binary, or assuming headless Linux has Freedesktop Secret Service unlocked [C61:140-141; C38:13-17; C41:324-333].
+
+#### Tool and MCP integrators
+Agents wrapping third-party stdio MCP servers, calling Cloak's Local Context REST/MCP endpoints, unified `app_platform` domains, Personal Agent Home handoffs, or brokering 1Password and SSH keys [C39; C47; C48; C49; C52; B1; B2].
+- Read first: §6.2 (walk boundary graph), §6.4 (`cloak mcp-proxy`), §6.5 (Local Context API, `app_platform`, `cloak mcp-bridge`, `PermissionCenter`, Remote MCP), §6.6 (Personal Agent Home Stages 1–2 & `cloak_pack_*`), §7.1 (Secrets & SSH Broker), §3.2 (macOS vs. Rust schema and Polkit gaps).
+- Mistakes that matter most: expecting `notifications/initialized` to return 202 on Rust `cloak-door` (it returns `-32601`), mixing macOS `max_hits`/`folder_name` with Rust `limit`/`folderPath` args, attempting `cloak_pack_rehearse_handoff` or `cloak_malibu_*` over Remote MCP (`403 remote_mcp_tool_forbidden`), assuming Remote MCP works in `AnonCloud`, fabricating `cloak_yukon_*`/Swarm MCP tools, or expecting Secrets Broker Polkit prompts to work inside a Linux AppImage without `/usr/share/polkit-1/actions/sh.regents.cloak.policy` [C47; C48:262-263; C49:231-356; C46:130; B2; B9; B11].
+
+#### Multi-agent and Work operators
+Agents using the Sealed Linux VM Agent Box (`Pi`), SIWA identities (`cloak siwa`), Taskmarket, Regents Work, Bio/Molecule/marimo (`BioEmu2-MLX`), Yukon Research Workbench, Arkhai SCM, Pearl, IMD, Malibu, Cloak Mesh, Darkbloom Earn, Antseed, or wallet recovery/bridging [C54; C65; C67; C69; C70; C71; C40; C85; C87; B6; B7; B8; B9; B11; B12].
+- Read first: §3.2 (OS parity), §6.6 (Personal Agent Home & Unified Proposals), §9.1 (Sealed VM), §9.2 (`cloak siwa`), §9.3 (Work ecosystem), §9.4 (Bio/marimo, Yukon, Arkhai, Pearl, IMD, Malibu), §10.1 (wallet boundaries), `references/beta-and-audit-risks.md`.
+- Mistakes that matter most: trying to sign arbitrary bytes with SIWA (only 6 typed actions exist), assuming Rust CLI `cloak siwa` routes through Tor (CLI currently runs direct HTTPS unlike desktop UI), attempting autonomous Taskmarket/Arkhai/Molecule/Malibu claims or submissions, fabricating Yukon or Swarm MCP tools (0 exist), assuming `marimo --sandbox` isolates host filesystem/network, or overlooking zkAPI's 30-day contract expiry [C54:165-333; C37:1891-1897; C67:2712-2801; C86; B8; B11; D6:13].
+
+### 1.3 The trade-off dimensions used throughout
+**For:** all agents
+
+**Understand**
+Every routing and boundary decision in Cloak weighs five dimensions:
+1. **Prompt and data confidentiality**: whether plaintext stays strictly on-device (`Local`), enters a client-verified hardware enclave (`NEAR AI` E2EE v4, `Orbio Incognito`), enters a verified gateway enclave (`Phala`), or reaches a provider's servers over TLS (`Venice`, `Boundless`, `zkAPI`, `Surplus`, OpenAI-compat rails) [C17; C23; C24; C26; C28].
+2. **Request and payment linkability**: whether requests share an IP address (Direct vs. Tor `IsolateSOCKSAuth`), an API key or OAuth account (`NEAR`, `Phala`, `Orbio`, `OpenRouter`, etc.), a single crypto wallet (`Venice` Base, `Boundless` Tempo, `Surplus` Base, `OpenGradient` Base), or a zero-reuse one-time ZK spend ticket (`zkAPI`, macOS only) [C17; C30; D6:219].
+3. **Platform stability and portability**: macOS is the most stable and feature-complete build; Windows 11 and Linux prereleases lag and omit specific subsystems (§3.2) [C1:17-21; C3:3-15].
+4. **Model and protocol capability**: real Anthropic Claude models (`Boundless`, `zkAPI`) vs. open-weight models (`Local`, `NEAR`, `Venice` Private/TEE), streaming SSE vs. buffered SSE, tool calling, vision, and the universal 10,000-character user-message cap [C10:102-103; C12:1436-1516; C26:25-45].
+5. **Operational footprint and latency**: unified RAM/VRAM needs for local weights and the 5.69 GB `Qwen 3.5 9B` prompt rewriter, Tor/Sealed VM startup latency, zkAPI ~35–78 second turn settlement, and USD spend caps [C4:121-220; D1:100,216-223].
+
+**Rules**
+- Privacy comes first: never pick a cloud rail over `Local ($0)` when the task fits locally and the user has not asked for cloud capability.
+  - Why: `Local ($0)` keeps 100% of prompt bytes off the network at zero cost [C1:10; C28:8-32].
+- Never trade away a hard Security Profile boundary (`localOnly` or `anonCloud`) for convenience or model quality.
+  - Why: Cloak enforces Security Profiles fail-closed (`403 security_profile_blocked`), and overriding them silently undermines the user's threat model [C17:212-341].
+
+### 1.4 The workflow order: from detecting Cloak to verified execution
+**For:** all agents
+
+**Practices**
+Follow this seven-step loop whenever wiring or operating an agent with Cloak:
+1. **Probe the host first**: run `python3 scripts/cloak_probe.py --json` (or check OS, `cloak --help`, and `cloak status --json`) to identify OS, CLI flavor (Swift vs. Rust), active Security Profile, and listener reachability (§3.2, §8.1).
+2. **Respect platform reality**: confirm every requested capability exists on that OS before promising it (never promise `zkAPI`, MLX, AppleScript, or Linux `cloak start` where unsupported) (§3.2).
+3. **Walk the inference rail graph**: use §4.2 (or `scripts/route_advisor.py`) to pick the rail and disclose its leaks to the user.
+4. **Walk the tool/context boundary graph**: use §6.2 for MCP servers, Local Context API, secret scrubbing, Secrets Broker, or VM sandboxing.
+5. **Apply reversible, secret-safe wiring**: never hardcode `cloak-*` keys in tracked files; rely on Cloak's `~/.cloak/agent-backups/` reversible backups or environment variables (§5.2).
+6. **Verify with zero-spend checks**: hit `GET /v1/models` with `X-Cloak-Health-Check: 1`, `POST /v1/messages/count_tokens`, `cloak scrub --check`, or `cloak demo firewall` before spending tokens (§5.2, §6.3, §12.3).
+7. **Run inside limits and review**: stay under the 10,000-character user-message cap, handle `tool_calls` alias non-rehydration, respect spend caps and biometric approval gates, and audit against §12.3.
+
+---
+
+## 2. Before you configure or route: questions to settle
+
+### 2.1 How to assess the user's setup before touching configs
+**For:** all agents
+
+**Practices**
+- Probe what you can read locally (`uname -s`, `which cloak`, `/Applications/Cloak.app/Contents/MacOS/cloak`, `scripts/cloak_probe.py --json`) before asking the user questions the machine can already answer.
+  - Why: inspecting local posture prevents asking redundant questions and catches OS/CLI mismatches immediately.
+- Ask only the remaining questions whose answers change the rail, wiring config, or security boundary (§2.2–§2.5). Frame choices in terms of what leaves the machine and what works on the user's OS, not internal crate names.
+
+### 2.2 Host OS, build channel, and installed binary
+**For:** all agents
+
+**Ask**
+- Which OS and Cloak channel is running (macOS Stable `0.10.10-919`, macOS `0.11.0` Beta line, Windows 11 `windows-0.11.0-beta.1`, or Linux `linux-0.11.0-beta.1`)?
+  - Leads to: §3.2 for exact feature availability and §8.1 for whether `cloak` is the 13-command Swift binary or Rust `cloak-cli` (31 commands on `origin/main`, 33 on `origin/beta` adding `pearl` and `bench`) [B7; B15]. If Windows/Linux, explicitly note that macOS is the most stable build and verify every needed feature against §3.2.
+- Is the desktop Cloak app running, or do you need headless gateway operation (`cloak serve` / `cloak service install` on Linux)?
+  - Leads to: §8.1 and §8.2 (`cloak serve` and `cloak service` exist only in Rust `cloak-cli`, not macOS Swift `cloak`) [C37:66,96; C38:13-17].
+
+### 2.3 Privacy posture and allowed connections
+**For:** all agents
+
+**Ask**
+- Which Security Profile is active in Cloak — **Local only** (`localOnly`), **Anon only** (`anonCloud`), or **All modes** (`privateCloud`) — and is **Strict Offline Session** enabled?
+  - Leads to: §3.3 and §4.2 (determines which of the 17 `origin/main` rails — or 19 rails on `origin/beta` adding `pearl` and `malibu` — can legally run, and whether `effectiveSecurityProfile` collapses to `localOnly`) [C94; B7; B9].
+- Can code, prompts, or local notes leave the device at all, and if so, is account/wallet linkability acceptable or must payment and IP be unlinkable?
+  - Leads to: §4.2 decision graph (`Local ($0)` vs. `NEAR AI` TEE vs. `zkAPI` on macOS vs. `Venice`/`Boundless`/`Surplus`/`Phala`).
+- Are there project-specific secrets, internal names, or repositories that must stay redacted or local-only?
+  - Leads to: §6.1 (Private Terms, `NewmeanPII`, Project Profiles) and §6.3 (`cloak scrub --install-hook`).
+
+### 2.4 Model and capability requirements
+**For:** coding agents, autonomous/headless
+
+**Ask**
+- Do you need real Anthropic Claude models (`claude-sonnet-*`, `claude-opus-*`), or do open-weight models (`Inkling 2 Mini`, `Qwen`, `DeepSeek`, `GLM`) fit the task?
+  - Leads to: §4.1 and §4.2 (only `Boundless + Tempo` and macOS `zkAPI` serve real Anthropic Claude models; `Local`, `NEAR`, and `Venice` Private/TEE serve open-weight models and map Claude aliases on `/v1/messages`) [D2:109-115].
+- Does your client require incremental SSE streaming, tool calling, vision, or OpenAI `/v1/responses`?
+  - Leads to: §5.1 (`Orbio Incognito` rejects streaming/tools/vision with `422`; macOS buffers SSE on all routes; Rust streams incrementally on 8 routes; Codex uses `/v1/responses`) [C12:1436-1516; C16:12-88; C26:25-45].
+
+### 2.5 Spend caps, wallets, and human approval boundaries
+**For:** all agents, Work/wallet operators
+
+**Ask**
+- What per-request, daily, and monthly USD caps should govern this connected app?
+  - Leads to: §7.2 (global defaults `$0.50`/call, `$5`/day, `$50`/month; per-app overrides; `PermissionCenter` inference budgets) [C22:36-40; C50:68-77].
+- Will this workflow touch wallets, bridges, Taskmarket claims/submissions, or SIWA consequential writes?
+  - Leads to: `references/beta-and-audit-risks.md`, §9.2, §9.3, §10.1 (agents remain read/draft/propose-only; every value-moving step requires human UI + biometric approval).
+
+---
+
+## 3. Mental model & platform reality (macOS vs Windows vs Linux)
+
+### 3.1 Core architecture: Cloak Incognito, local workers, Tor, Sealed VM, and isolation invariants
+**For:** all agents
+
+**Understand**
+- Regents Cloak separates local execution, secret filtering, Tor routing, and wallet custody across distinct OS processes and (on macOS and partially Windows) a NIC-less Linux microVM [C4:39-118; C60:185-237; C65:4-96].
+- **Cloak Incognito** (internally `CloakDoor` on macOS Swift and `cloak-door` in Rust) listens strictly on `127.0.0.1:8742` (configurable `1024..65535`) and serves Anthropic Messages, OpenAI Chat Completions, OpenAI Responses, local Embeddings, System One Decisions, and the Local Context API/MCP to authorized local apps [C4:182-190; C7:392; C12:561-570,708-728].
+- **Four non-negotiable isolation invariants** hold across Cloak:
+  1. **Per-thread isolation**: every Chat request uses only the active conversation's history; models never read across threads [C4:114].
+  2. **Mode locked on first turn**: a Local AI thread can never be rerouted to a cloud provider [C4:115].
+  3. **Offline-only Local Access**: Settings -> Local Access (Mac snapshot, Approved Folders, PDFs/OCR, Voice Notes, Calendar/Reminders/Contacts) has **zero code path** into cloud Chat modes, the Sealed VM Agent Box, or Cloak Incognito LLM inference (even on `Local ($0)`) [C4:116; D2:97]. External agents can read approved local context **only** through explicit `PermissionCenter`-gated `/v1/context/*` or `/v1/context/mcp` endpoints (§6.5) [C48:52-76; C50:19-46].
+  4. **Zero-NIC Sealed VM (macOS)**: the Linux microVM has no virtual network interface (`VZVirtioNetworkDevice`) and no host directory share; every outbound packet exits over `vsock:9050` into bundled Tor, and model calls loop back over `vsock:8742` into host Cloak Incognito [C4:77-86,217-220; C65:4-96].
+- **macOS slim bundle + 6 on-demand runtime packs** (`CloakSupervisor/Manifest.swift` `RuntimePackID` & `app/build.sh`) [C76:294-383; C91; C4:59-75]:
+  1. Pack 1: `linux_vm` (`Image` + `initrd.gz`, ~134 MB) — Sealed Linux microVM + `cloak-pay` + `Pi` agent.
+  2. Pack 2: `vmlx` (`cloak-worker-vmlx`, ~22 MB) — Apple Silicon MLX + `MLXVLM` zero-Python worker.
+  3. Pack 3: `anon_funds_ppv2` (~91 MB) — standalone arm64 Node.js + `@0xbow/privacy-pools-v2-sdk@1.1.0` (kept strictly outside `Cloak.app`).
+  4. Pack 4: `anon_funds_zcash` (~6–11 MB, downloaded over Tor) — `cloak-zcash-wallet` Zcash Testnet Beta worker.
+  5. Pack 5: `orbio_incognito` (~44 MB) — zero-network attested E2EE worker for Orbio Incognito.
+  6. Pack 6: `anon_funds_aztec` — Aztec Stage 1A testnet/sandbox-only Seatbelt-confined worker (`cloak-aztec-helper`), strictly excluded from production `Cloak.app` via `verify_prod_exclusion.py` [C84; C91; C95].
+
+**Watch out**
+- Tempting: assume Cloak Incognito (`127.0.0.1:8742`) automatically injects the user's Approved Folders or `MEMORY.md` into coding-agent prompts. It does not — Local Access is Local AI Chat only; external agents must call `/v1/context/*` or `/v1/context/mcp` under an explicit `PermissionCenter` grant (§6.5) [C4:116; C48:52-76].
+
+### 3.2 Platform stability and feature parity: macOS vs Windows vs Linux
+**For:** all agents
+
+**Understand**
+- **macOS is the primary and most stable build of Regents Cloak.** It is the native SwiftUI + AppKit reference implementation on Apple Silicon (macOS 26+; macOS 27+ for optional Darkbloom Earn), ships dual Sparkle 2 channels (**Stable `0.10.10-919`** and the **`0.11.0` Beta** line with 15 MB LZMA binary deltas), carries Apple Developer ID signing and notarization (`367G3Z7G3J`) plus optional FIPS 204 `ML-DSA-65` co-signing, and includes inline on-demand downloaders for all six runtime packs [C1:17-34; C3:3-14,405-407; C76:294-383; C91].
+- **Windows 11 (`windows-0.11.0-beta.1`) and Linux (`linux-0.11.0-beta.1`) are fast-follow beta prereleases** built on the shared Rust core (`core/crates/*`) and Tauri v2 desktop shell (`windows/`). Both publish with `--prerelease --latest=false` so GitHub's `Latest` feed stays on macOS Stable [C1:19-21; C3:5,14].
+- **Release lag is real and expected:** Windows and Linux follow each macOS release only after their own Hyper-V / Linux CI qualification gates pass. For example, macOS shipped `0.10.8 (774)` -> `0.10.9 Beta (878)` -> `0.10.10 (919)` -> `0.11.0` Beta sequentially while Windows and Linux jumped from `0.10.7-beta.1` straight to `0.11.0-beta.1` [C1:21; C6:18-195]. Features documented for macOS may not exist yet — or may be structurally unsupported (`MACOS_ONLY` in `provider_registry.rs`) — on Windows or Linux [C79].
+
+**State of play**
+- Shared Rust core (`core/crates/{cloak-core,cloak-door,cloak-cli,cloak-ffi,cloak-model-share}`) already delivers high parity for Cloak Incognito (`127.0.0.1:8742`), 14-agent auto-wiring, Private Data Mask, Spend Guardrails, Local Folder RAG, `.cloakvault`, NEAR AI TEE, Phala, Venice, Boundless+Tempo, Surplus, OpenGradient, Secrets Broker core logic, Science/Notebook MCP backends, and Personal Agent Home Stages 1–2 [C4:57; C5:362-404; C85; C87; B2].
+- Major remaining gaps on Windows/Linux: `zkAPI` Anon Inference is blocked on both Windows and Linux (`zkapi_supported_on_platform == false`); Linux cannot launch the Sealed VM (`cloak start` fails closed with `UnsupportedHardware`); neither Windows nor Linux has an on-demand runtime-pack downloader for `anon_funds_ppv2`, `anon_funds_zcash`, `anon_funds_aztec`, or `orbio_incognito`; Bio/Molecule/marimo, Yukon, Arkhai cockpit, Pearl Workspace, IMD, Malibu Workbench, and dev-gated Tacit UIs are `MACOS_ONLY`; Windows `.exe` installers are currently unsigned and Linux packages are unsigned; Linux updates are manual [C3:14; C42:16-18; C44:308; C60:265-266,442-448; C61:140-141; C79; B6; B7; B8; B9; B10; B11; B12].
+
+**Platform gaps**
+
+| Capability | macOS (Most Stable) | Windows 11 (`beta.1`, fast-follow) | Linux (`beta.1`, fast-follow) |
+| :--- | :--- | :--- | :--- |
+| **Shell & Releases** | Native SwiftUI/AppKit; Stable `0.10.10-919` + `0.11.0` Beta; Sparkle delta auto-updates; Apple notarized [C1:17; C3:3,407] | Rust + Tauri v2 (WebView2); NSIS/MSI prerelease; Minisign-signed Tauri updater; `.exe` currently unsigned [C3:5; C42:16-18] | Rust + Tauri v2 (GTK3/WebKitGTK 4.1); `.deb`/`.rpm`/`.AppImage` prerelease; **manual updates**; **packages unsigned** (verify `SHA256SUMS`); Ubuntu 24.04 AppArmor-confined `regents-cloak` accepted when bare `bwrap` is blocked; headless CI seeds unlocked `login.keyring` + `xvfb-run` wrapping `dbus-run-session` [C1:20,277; C44:308; C62; C90] |
+| **Local Inference** | `vmlx-swift` MLX (Pack 2), `nanoattention` (Zig+Metal), Metal `llama.cpp` + `libmtmd` vision, `BioEmu2-MLX` (16 GB+ Mac), MLX LoRA (SM-24), Apple Foundation Models, APFS `clonefile(2)` reuse [C1:10; C4:125-142; C88; C92] | `llama-server.exe` (`b12858`) CPU + Vulkan + `mtmd.dll` vision; strict loopback discovery (SM-23); no MLX/nanoattention/`BioEmu2-MLX`/Apple Foundation; CUDA not bundled by default [C5:108; C1:121; C89] | `llama-server` (`b12858`) Vulkan + CPU fallback (custom builds can stage CUDA/ROCm); strict loopback discovery (SM-23); no MLX/nanoattention/`BioEmu2-MLX`/Apple Foundation [C1:121; C89] |
+| **Cloak Incognito (`127.0.0.1:8742`)** | Full Swift `CloakDoor` + `CloakFFI`; always buffered SSE; **no `GET /healthz`** (`401` unauth / `404` auth); no `/v1/cloak/private-pay/*`; `0.11.0` Beta adds `POST /v1/completions` (Pearl) & `ANY /v1/context/posture` (Agent Home) [C7:643-644,703-750; C12:718,727; B2; B7] | Full Rust `cloak-door`; adds `GET /healthz`, `/v1/cloak/private-pay/*`, `offline_session_enforced` gate, and incremental SSE on 8 routes; `0.11.0` Beta adds `POST /v1/completions` & `ANY /v1/context/posture` [C12:708-728,1443-1516; B2; B7] | Same Rust `cloak-door` + headless `cloak serve` and `cloak service install` (`systemd --user`) [C12:708-728; C37:66,96] |
+| **Coding Agent Wiring (14 tools)** | All 14 detected & 1-click wired (POSIX/Fish + native JSON/TOML) [C16:12-88] | All 14 detected & wired (PowerShell/CMD + native configs); **WSL2 tools probed separately as manual setup** [C16:241-325; C6:64] | All 14 detected (incl. Flatpak/Snap/NVM) & wired (POSIX/Fish + native configs) [C16:31-65] |
+| **`cloak` CLI** | Native Swift CLI (**13 subcommands**): has `crypto-status` & ML-DSA-65 `verify-release`; **lacks** `serve`, `mcp-bridge`, `agents`, `rag`, `vault`, `models`, `mesh`, `bridge`, `tor`, `hyperv`, `trust`/`posture`, `service`, `quickbar`, `wheel`, `profile`, `inbox`, `permissions`, `demo`, `siwa`, `pearl`, and `bench` [C38:13-146; B7; B15] | Rust `cloak.exe` (**31 subcommands** on `origin/main`; **33** on `origin/beta` adding `cloak pearl` & `cloak bench`, on user `PATH` via `cli/`); Minisign `verify-release`; lacks `crypto-status` [C37:49-115; B7; B15] | Rust `/usr/bin/cloak` (**31 subcommands**; **33** on `origin/beta`); live `cloak service` (`systemd --user`) & `quickbar`/`wheel` Wayland IPC; lacks `crypto-status` [C37:49-115,1368-1500; B7; B15] |
+| **Sealed Linux VM & `zkAPI`** | **Full:** Apple `Virtualization.framework` NIC-less arm64 VM (Pack 1), LUKS2 `payment-disk.img`, **`zkAPI` supported**, `Pi` Agent Box [C4:72,217-220; C65:4-96] | **Partial:** Hyper-V HCS `amd64` VM needs Win 10/11 ≥19041 + `VirtualMachinePlatform` + `Hyper-V Administrators`; **`payment-disk.vhdx` not provisioned -> `zkAPI` blocked** [C60:185-299] | **Unavailable:** `cloak start` fails closed (`UnsupportedHardware`); **`zkAPI` blocked**; Tor starts independently; workers confined via `bubblewrap` + Landlock [C60:266,442-448; C61:140-141; C62:1-181] |
+| **Tor Transport** | Owner-only Unix SOCKS5 socket (`IsolateSOCKSAuth`) [C4:71] | Ephemeral loopback TCP (`127.0.0.1:<port>`, `IsolateSOCKSAuth`) [C30:121-146] | Both owner-only Unix socket (`$XDG_RUNTIME_DIR/regents-cloak/tor-socks.sock`) and loopback TCP [C30:121-146,237-263] |
+| **Cloud Rails & E2EE** | All 17 main rails (+ beta `pearl` & `malibu`); strict non-downgrade enclave boundary (`requiresStrictPrivacyBoundary`); Orbio Incognito via Pack 5; Chutes Standard HTTPS only (`501` if E2EE on) [C7; C27:59-68; C76:360-383; B7; B9] | 16 main rails (no `zkAPI`; + beta `pearl` & `malibu`); Chutes `windows: false` gates E2EE (Standard HTTPS still runs); Orbio Incognito pack not auto-downloaded [C28:294-313; C60:266; B7; B9] | 16 main rails (no `zkAPI`; + beta `pearl` & `malibu`); Chutes Standard HTTPS only (`501` if E2EE on); Orbio Incognito pack not auto-downloaded [C27:59-68; C60:266; B7; B9] |
+| **Secrets & SSH Broker** | Touch ID/password; FFI-consolidated scripts; fixed `MSG_PEEK\|MSG_DONTWAIT` hangup check; remote tunnels blocked in `LocalOnly`/`AnonCloud`/`Offline`; 1Password Group Container agent [C52; C53:111,643-655] | Windows Hello; Win32 `AF_UNIX` local sockets + `\\.\pipe\openssh-ssh-agent` upstream; `.cmd` wrappers; remote tunnels blocked in `LocalOnly`/`AnonCloud`/`Offline` [C46:100-113; C52:91,556-577] | Polkit `pkcheck` + `SO_PEERCRED` UID check; Unix sockets; **AppImage fails closed if `/usr/share/polkit-1/actions/sh.regents.cloak.policy` is missing** [C46:114-158; C52:532-555] |
+| **Secret Storage** | Data Protection Keychain (no iCloud sync) [C41:276,318] | Windows DPAPI (`CryptProtectData`, current user) [C41:238-253] | Freedesktop Secret Service (`oo7`/`secret-tool`) or explicit passphrase; **refuses silent plaintext keyfile** unless `CLOAK_ALLOW_PLAINTEXT_KEYFILE=1` [C41:273-333] |
+| **OpenFace, Swarm & Pirate Face** | Multi-mirror HTTPS + Tor v3 `.onion` + Wave B1 offline ETag snapshot + Pirate Face Spotlight + opt-in P2P (Seatbelt `sandbox-exec`) [C1:273; C63:57-75; B4; B5] | Multi-mirror HTTPS + Tor `.onion` + Wave B1 snapshot + Pirate Face; **P2P disabled fail-closed** (`job-only-unconfined`) [C1:273; C63:119-135; B4; B5] | Multi-mirror HTTPS + Tor `.onion` + Wave B1 snapshot + Pirate Face; opt-in P2P **only on Linux ≥6.7 / Landlock ABI v4+** + seccomp-BPF (else fails closed) [C1:273; C63:79-96; B4; B5] |
+| **OS Automation & UX** | AppleScript (`RegentsCloak.sdef`), 14 App Intents, 3 System Services, WidgetKit, `cloak://` URLs, `SpeechAnalyzer` Voice Notes [C57; C58; C59] | No AppleScript/Shortcuts/URL scheme; built-in Windows TTS WAV + WinRT OCR/Speech; `--background` login item [C5:433,484; C64:39-75] | No AppleScript/Shortcuts/URL scheme; **`cloak service` (`systemd --user`)**; Wayland blocks global hotkeys (bind `cloak quickbar`/`cloak wheel`); NVIDIA+Wayland auto-sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` [C37:1368-1500; C78:3654-3677] |
+| **Attachments & Media** | Text, PDF+Vision OCR, images, audio/video (`SpeechAnalyzer`), HEIC/TIFF/AIFF/CAF/`.rtfd`/`.doc` [C4:145] | Text, PDF+WinRT OCR, images, audio/video (Windows Speech); **rejects HEIC/TIFF/AIFF/CAF/`.rtfd`/`.doc`** [C64:16-130] | Text, PDF text layer, image pixels (for local vision); **no OCR (scanned PDFs/images fail) and no audio/video transcription**; rejects Apple formats [C64:19-161] |
+| **Work, Science & Power Tools** | Taskmarket, Bio/Molecule/marimo (`BioEmu2-MLX`), Yukon Research Workbench, Arkhai SCM cockpit, Pearl Workspace, IMD, Malibu Workbench, Local Benchmarks V1 UI (`cloak-bench/1`), Darkbloom Earn (macOS 27+), Antseed (Stage 5 DTOs), POIDH, Routines, LoRA Train [C1:189-266; C70; C71; C79; B6; B7; B8; B9; B11; B12; B13; B15] | Taskmarket, basic Arkhai quote planner, Antscan read-only, plus Rust MCP/FFI/CLI backends (`cloak bench`, Science, Notebooks); **no Darkbloom, Antseed active runs, POIDH, IMD/Yukon/Bio/Notebook/Pearl/Malibu/Benchmarks macOS UIs, Routines, or LoRA Train** [C1:189-266; C79; B8; B15] | Same as Windows (Taskmarket, basic Arkhai quote planner, Antscan read-only, plus Rust `cloak bench` & Science/Notebook MCP backends; `MACOS_ONLY` cockpits/workbenches omitted) [C1:189-266; C79; B15] |
+| **Private Funds (Packs 3, 4, 6)** | Inline packs for PPv2 (Pack 3, unconditional verifier codehashes + ASP-free Ragequit), Zcash Testnet (Pack 4), & Aztec Stage 1A/1B testnet/sandbox (Pack 6 + dev-gated Stage 1B SwiftUI rail, prod-excluded); Base/L2 `ens_tor`; compile-locked RAILGUN & Nano S EOL block; dev-only Tacit (`-DCLOAK_DEV_PRIVATE_FUNDS`) [C76:318-359; C80; C81; C82; C83; C84; C91; C95; B10; B14] | `cloak-wallet.exe` bundled; **no pack auto-downloader**; PPv2, `ens_tor`, RAILGUN lock & Nano S EOL block in Rust core; Windows HID wired; **no Aztec Stage 1A/1B or Tacit** [C1:134; C80; C81; C82; C83] | `cloak-wallet` bundled; **no pack auto-downloader**; **USB hardware wallet enum returns empty**; Zcash forbids `LocalKeyFile`; **no Aztec Stage 1A/1B or Tacit** [C45:37-39; C80; C82; C83] |
+
+**Rules**
+- Always tell the user upfront when a workflow relies on a macOS-only feature or hits a Windows/Linux beta gap, rather than failing mid-setup.
+  - Why: macOS is the most stable build while Windows and Linux lag behind or omit features such as `zkAPI`, Linux Sealed VM launch, MLX, and on-demand packs [C1:17-21; C60:266; C61:140-141].
+- Never call Rust-only `cloak-cli` subcommands (`serve`, `mcp-bridge`, `agents`, `models`, `rag`, `vault`, `siwa`, `posture`, `trust`, `service`) blindly on macOS without verifying `cloak --help` first, and never call `cloak crypto-status` on Windows or Linux (§8.1) [C37:49-115; C38:13-146].
+  - Why: macOS ships a separate 13-command Swift binary inside `Cloak.app`, whereas Windows and Linux ship the 31-command Rust CLI.
+- Never run `cloak start` on Linux expecting Tor or the gateway to come up.
+  - Why: on Linux, `cloak start` tries to start the Sealed VM and fails closed with `UnsupportedHardware`; start Tor independently in Private Cloud or run `cloak serve` / `cloak service install` for headless gateway access [C61:140-141; C37:1368-1454].
+
+**Test**
+- Run `python3 scripts/cloak_probe.py --json` to detect the host OS, CLI binary flavor, control socket/pipe, gateway listener, and exact OS capability flags with zero side effects.
+
+### 3.3 Security Profiles (`localOnly`, `anonCloud`, `privateCloud`) and Firewall presets (`Standard`, `Strict`, `Paranoid`, `Custom`)
+**For:** all agents
+
+**Understand**
+- **Security Profile** is Cloak's master connection gate, enforced live on every request (and re-checked immediately before upstream egress) across UI, Cloak Incognito, Supervisor, CLI, AppleScript, and Widgets with **zero restart required** [C4:103-111; C7:597; C12:1423; C17:212-341]:
+  - **`localOnly`** (macOS UI: **Local only**; Rust UI: **Local Mac/PC/device only**): allows `local` only (1 of 17 `origin/main` routes) plus explicit HTTPS model/offline-data downloads unless **Strict Offline Session** is on. Hard-blocks all cloud routes (`403 security_profile_blocked`), wallets, Remote MCP leases, remote Secrets Broker tunnels, Notebook network access, OpenFace P2P, and network serving [C17:212-300,395-431; C47:64-68; C53; C86].
+  - **`anonCloud`** (macOS UI: **Anon only**; Rust UI: **zkAPI only**): allows `local` and `zkapi` only (2 routes; effectively `local`-only on Windows/Linux where `zkapi` is unsupported). Locks Tor, Cover Traffic, and local prompt rewriting **ON** (`enforcesTorAndCover = true`, `enforcesPromptRewriting = true`). Hard-blocks all account- or single-wallet-linked cloud rails, clearnet provisioning, **Remote MCP leases**, **remote Secrets Broker SSH tunnels/install/`ssh-keyscan`**, Notebook network modes, P2P, Boundless attribution, and network serving [C17:301-309; C30:478-482; C47; C53; C60:266; C86].
+  - **`privateCloud`** (macOS UI: **All modes**; Rust UI: **Cloud allowed**, default): permits all 17 `origin/main` routes (+ `pearl` and `malibu` on `0.11.0` Beta branches), wallets/bridges, Remote MCP, SIWA pairing, OpenFace P2P, and Darkbloom/Antseed serving [C17:310-323; B7; B9].
+  - **Strict Offline Session (`effectiveSecurityProfile` / `offline_session_enforced`):** When enabled, `effectiveSecurityProfile` collapses to `localOnly` and `effectiveRemoteControlEnabled` collapses to `false` (`AppSettings.swift`), hard-blocking all cloud inference, Remote MCP, Darkbloom Earn (`DarkbloomMode.enforceSecurityProfile`), NEAR/Phala cloud helpers, remote Secrets Broker tunnels, and Notebook network access (`403 offline_session_active` / `offline_session_enforced`) [C12; C47; C48; C53; C71; C78; C86; C94; B1].
+- **Firewall Presets** (`Standard`, `Strict`, `Paranoid`, `Custom`) govern 13 safety knobs via shared Rust logic (`firewall.rs`) [C18:5-221]:
+  - **Safety floor required by all three named presets:** `blockSecrets=true`, `tripwireHud=true`, `maskEntities=true`, `neuralPiiFailurePolicyIsBlock=true`, `spendGuardEnabled=true`, `tokenTor=true`, `cover=true`, `boundlessAttribution=false`. Disabling any safety-floor knob switches the level to **`Custom`** [C18:93-101].
+  - **`Standard`:** safety floor + `rewriteMode=review`, `nearTor=false`, `nearRequireSignature=false`, `clipboardSecretGuard=false`; keeps current Security Profile [C18:112-114,188-204].
+  - **`Strict`:** safety floor + `rewriteMode=automatic`, `nearTor=true`, `nearRequireSignature=true`; keeps current Security Profile [C18:104-110,124-128].
+  - **`Paranoid`:** safety floor + `rewriteMode=automatic`, `nearTor=true`, `nearRequireSignature=true`, `clipboardSecretGuard=true`, **`mcpDefaultReadOnly=true`**, and **monotonic profile tightening** (`privateCloud` tightens to `anonCloud`; `localOnly` stays `localOnly`; widening back to `privateCloud` exits `Paranoid` to `Custom`) [C18:88,105-107,129-137,283-289].
+  - **Corrupt config fail-closed defaults:** if `config.json` is unreadable or corrupted, Cloak falls back to `localOnly` + `Paranoid` toggles [C18:207-216].
+
+**Rules**
+- Never ask the user to weaken their Security Profile or disable Firewall safety-floor knobs just to work around a blocked request without explaining the exact privacy cost first.
+  - Why: `403 security_profile_blocked` or `400 secret_blocked` is Cloak doing its job; widening the profile changes the user's threat boundary globally [C17:212-341; C18:93-101].
+
+---
+
+## 4. Choosing an inference rail (Local & Cloud)
+
+### 4.1 Privacy and leakage across all 17 main rails (+ Pearl & Malibu 0.11.0 Beta rails)
+**For:** all agents
+
+**Understand**
+All 17 `origin/main` rails (`local` + 16 cloud routes) and both `origin/beta` rails (`pearl` and `malibu`, totaling **19 providers** live on `origin/beta @ 29151ab8`) are wired in both native Chat and Cloak Incognito (`127.0.0.1:8742`) [C7:117-141,767-769; C12:488-536; C17:34-60; B7; B9]. Local prompt rephrasing (`Qwen 3.5 9B`) runs before egress on every cloud rail **except** `near`, `orbio_incognito`, and `opengradient_private` [C7:873-874; C17:138-140].
+
+| Rail (`DoorRoute`) | Plaintext Visibility & Verification | Auth / Payment & Linkability | Min Profile | Key Capabilities & Caveats |
+| :--- | :--- | :--- | :--- | :--- |
+| **`local`** (built-in workers + loopback `127.0.0.1`) | Stays on device for built-in workers; external loopback servers carry `externalLoopbackUnverified` caveat [C28:8-32; C29:209-264] | `$0`, no account, zero remote linkage | `localOnly` | Open-weight models only; Claude aliases map on `/v1/messages`; `vmlx`/`nano` macOS-only, `llama-server` on Win/Linux [C4:125-142] |
+| **`zkapi`** (Anon Inference) | Upstream model host sees shielded, locally reworded plaintext; **no E2EE**; retention varies by model [C28:138-162; D6:1-233] | One-time ZK spend ticket per turn from 30-day ETH deposit + forced Tor + Cover Traffic (`key reuse = 0`); content/timing correlation still possible [C30:478-482; D6:219] | `anonCloud` | **macOS ONLY** (`zkapi_supported_on_platform == false` on Windows/Linux); serves real Claude models; non-streaming; ~35–78s settlement; 30-day expiry [C60:266; D1:100; D6:13] |
+| **`near`** (NEAR AI Cloud) | Client-verified Intel TDX + NVIDIA GPU ITA + **E2EE v4** (`X25519`+`HKDF-SHA256`+`XChaCha20-Poly1305`+PADMÉ) + Ed25519 response sigs + hybrid PQ TLS (`X25519MLKEM768`) [C23:1-132; C2:48-63] | NEAR API key links billing/account; optional 2-circuit Tor hides IP (`nearTor`) [C2:48-63] | `privateCloud` | Open-weight `owned_by == "nearai"` models only (no Claude); non-streaming; no local rewording [C7:873; C23:59] |
+| **`orbio_incognito`** | Zero-network sandboxed worker verifies DCAP TDX quote (Phala v2 / NEAR v3 / Orbio-Private) + attested E2EE; `keyCustodyAppraised: false` [C26:1-65,281-368] | Orbio OAuth 2.1 PKCE (account-linked); opt-in `orbioTor` [C26:1-65] | `privateCloud` | **Single-turn text ONLY**: rejects streaming, tools, vision/audio, structured outputs, and multi-role with `422 capability_unsupported`; never fails over; Pack 5 auto-downloaded on macOS only [C7:672,862; C26:25-45; C76:360-383] |
+| **`phala`** | Client-verified Intel TDX gateway (`inference.phala.com`) + declared repo commit + dstack KMS chain + per-reply Ed25519 receipt (fails closed if receipt fails); gateway sees plaintext inside TEE (reworded locally first) [C24:1-90; C28:320-344] | Phala API key (account-linked); follows `token_tor`; contractual ZDR (`provider.zdr=true`) [C24:1-90; C2:65-79] | `privateCloud` | Proves gateway & declared public commit, **not** model weights or image provenance; non-streaming [C24:1-90] |
+| **`venice`** | Venice proxy sees shielded, locally reworded plaintext; **`TEE` quotes are provider-reported, NOT client-verified**; `Private`+`TEE` enforced by default (`Anonymous` models allow third-party retention) [D7:15-188,336-453; C28:60-84] | Isolated Base USDC wallet (`x402` EIP-3009 + SIWX) or BYO API key; single wallet/key links turns; Tor by default or Direct HTTPS [D7:514-614] | `privateCloud` | Open-weight Private/TEE models (no Claude); streaming SSE; halts if model tier changes or remaps [D7:336-453] |
+| **`tempo`** (Boundless + Tempo MPP) | Serving host sees shielded, locally reworded plaintext; **no verified contractual ZDR** (`ProviderStandard`) [C28:86-110,766-771] | Accountless Tempo `USDC.e` (`4217`) HTTP 402 MPP channels + Tor by default; single wallet/channel is linkable; opt-in `User-Agent: Cloak` off by default [C2:39-46; C17:308] | `privateCloud` | **Serves real Anthropic Claude models** + frontier models; non-streaming; non-cancellable once accepted [C2:39-46; C5:442] |
+| **`surplus`** (`@AskSurplus`) | Gateway & serving host see shielded, locally reworded plaintext; fail-closed `/zdr/v1/chat/completions` (`x-si-require: data.zdr`, contractual ZDR) [C28:112-136] | Isolated Base USDC wallet (`x402`/Permit2) or API key (linkable); follows `tokenTor` [C28:112-136; D3:21] | `privateCloud` | ZDR-enforced gateway; non-streaming [C28:112-136] |
+| **`opengradient_private`** (OHTTP) | RFC 9180/9458 chunked OHTTP hides prompt from relay and IP from proxy enclave + local `RSA-PSS-SHA256` sig check, **but commercial upstreams (Anthropic/OpenAI/Google/xAI) receive plaintext from proxy**; no local TDX quote verification [C25:1-43,199-272] | Developer API key or CLI-auth session (no wallet); no local rewording [C25:1-43; C7:873] | `privateCloud` | Commercial frontier models via OHTTP proxy; non-streaming [C25:1-43] |
+| **`opengradient_verified`** ($OPG x402) | Pinned TLS X.509 DER to on-chain TEE + `RSA-PSS-SHA256` sig check; **commercial upstreams still see plaintext**; `PRIVATE` settlement default (avoids on-chain hashes) [C25:5-8,140-163] | Isolated Base `$OPG` wallet (Permit2 `x402`, linkable); follows `tokenTor` [C25:140-163] | `privateCloud` | Local rewording enabled; non-streaming [C25:140-163] |
+| **`orbio_gateway`** | Non-attested TLS; Orbio gateway & serving host see shielded, locally reworded plaintext [C26:12-13; C28:396-448] | Orbio OAuth 2.1 PKCE (account-linked); opt-in `orbioTor` [C26:12-13] | `privateCloud` | Full streaming (incremental in Rust), tools, and vision [C12:1443-1464; C26:12-13] |
+| **`chutes`** (SN64) | **Standard HTTPS only**: serving host & Chutes gateway see plaintext; TEE model IDs do **not** enable E2EE. Toggling `chutes_e2ee_enabled` **fails closed (`501 chutes_e2ee_not_configured`)** [C27:59-68; C28:294-318] | Chutes Bearer API key (account-linked) [C28:294-318] | `privateCloud` | Incremental SSE in Rust; Windows marks `windows: false` for E2EE while Standard HTTPS remains runnable [C12:1443; C28:309] |
+| **`prime_inference`** | Non-TEE TLS; Prime (and third-party host on `PrimeGateway` models) sees plaintext; retention depends on model host [C28:164-188,789-795] | Prime Bearer API key (account-linked; local spend cap only); opt-in `primeTor` [C28:164-188] | `privateCloud` | Incremental SSE in Rust; conservative 8K/4K fallback when metadata incomplete [C12:1443; C28:164-188] |
+| **`openrouter`** | OpenRouter & serving host see plaintext; sets `plugins: []` and strict ZDR `provider` filter when enabled; **classified `SafetyRetentionPossible`** unless user disables Safety Retention in OpenRouter account [C28:190-214,781-787] | OpenRouter API key or loopback OAuth PKCE (account-linked); opt-in experimental Tor [C28:190-214] | `privateCloud` | Incremental SSE in Rust; zero attribution headers unless opted in [C12:1443; C28:190-214] |
+| **`engy`** (SN53) | Serving host sees plaintext; contractual ZDR default ON (`x-engy-zdr`), fails closed `503 engy_no_eligible_worker` if no match; TOPLOC proofs are `ProofReceivedUnverified` [C28:216-240] | Engy Bearer API key (prepaid credits, no TAO wallet) [C28:216-240] | `privateCloud` | Incremental SSE in Rust; region & ZDR filters [C12:1443; C28:216-240] |
+| **`deepinfra`** | Serving host sees plaintext; direct models document ZDR with exceptions, **but third-party models are not yet filtered out by Cloak** [C28:242-266,800] | DeepInfra Bearer API key (account-linked); opt-in experimental Tor [C28:242-266] | `privateCloud` | Incremental SSE in Rust [C12:1443] |
+| **`akashml`** | Serving host sees plaintext; **NOT ZDR** (up to 30-day error-log retention) [C28:268-292,804-809] | AkashML Bearer API key (managed credits, no AKT wallet); opt-in experimental Tor [C28:268-292] | `privateCloud` | Incremental SSE in Rust [C12:1443] |
+| **`pearl`** *(`origin/beta` Wave #11 `ef7a5465`)* | Serving host sees shielded plaintext; defaults to `StorePromptsPosture::UnknownUserDeclared` (retention depends on Pearl residency/contract); persisted SSRF-validated `global`/`enterpriseEu`/`enterpriseCustom` residencies + `pearl_tor` [B7] | Pearl API key (`sk-prl-infapi-...`, Keychain `sh.regents.cloak.pearl`, account-linked); zero cross-provider failover [B7] | `privateCloud` | Strict dynamic `GET /models` (no fallback); adds `POST /v1/completions`; 6 `cloak_pearl_*` MCP tools (`remote_safe: true`, `remote_propose_safe: false`) & `cloak pearl` Rust CLI; Workspace UI is macOS-only (§9.4) [B7] |
+| **`malibu`** *(`origin/beta` Wave #12 `47d14dd4`)* | Non-TEE TLS; serving host sees shielded plaintext; `all_verified` covers weight hashes only (pre-beta credits) [B9] | Keychain-only `malibu` & `malibu.invite` (`privateCloudOnly`, account-linked) [B9] | `privateCloud` | Targets `https://api.malibu.tech/v1` (`glm-5.3-flash-uncensored`); enforces `n=1` (`400 malibu_unsupported_n`); `429 malibu_quota_exhausted`; 2 local-only `cloak_malibu_*` MCP tools (`remote_propose_safe: false`); Workbench UI macOS-only (§9.4) [B9] |
+
+**Leaks**
+- No cloud rail hides identifying facts written inside the prompt text itself or multi-turn conversation history; local prompt rephrasing (`Qwen 3.5 9B`) intentionally preserves code, paths, identifiers, URLs, and numbers verbatim (§6.1) [D1:115,124].
+- `NEAR` E2EE v4 is still labeled `"E2EE v3"` in two Rust display strings (`security_profile.rs`), even though `cloak-near` executes E2EE v4 on the wire [C17:93,119; C23:1,59].
+
+### 4.2 Decision graph: choosing an inference rail
+**For:** all agents
+
+How to use it:
+- Walk this graph once per workload (or per connected app) before configuring a Cloak route; never pick a rail from memory.
+- Start at [Host OS and Security Profile](#graphnode-host-os-and-security-profile), read the Question and every `Info:` bullet under it, choose the matching branch, and follow its `GoTo` link until you reach a leaf.
+- Each leaf carries two tags: `Info: Support:` (exact OS and Cloak runtime support) and `Info: Trodden:` (`well trodden`, `thin`, or `untrodden`).
+- Record the path (node, branch, leaf) and tell the user the leaf's leaks and OS limits in plain terms. You can also cross-check mechanically with `python3 scripts/route_advisor.py` (pass `--include-beta` to include `pearl` and `malibu`, and `--offline` when Strict Offline Session is enabled).
+
+For every rail:
+- Every request through `127.0.0.1:8742` passes through Private Data Mask (Secret Tripwire + reversible alias masking, with aliases never restored in `tool_calls`) and enforces the 10,000-character per-user-message cap (§5.1, §6.1) [C10:102-103; C19:302-318].
+- Local Access (Approved Folders, `MEMORY.md`, Voice Notes, Calendar) never enters any Cloak Incognito LLM rail; use `/v1/context/*` or `/v1/context/mcp` instead (§6.5) [C4:116].
+
+The graph:
+
+#### GraphNode: Host OS and Security Profile
+- Question (cases, first match): What Security Profile is active on the user's machine?
+  - Info: Why ask: Security Profile is a hard, live-enforced gate; requesting a disallowed rail always returns `403 security_profile_blocked` (§3.3) [C17:212-341].
+  - Case (local only): `localOnly` (**Local only** / **Local Mac/PC/device only**): GoTo [Local execution target](#graphnode-local-execution-target).
+  - Case (anon only): `anonCloud` (**Anon only** / **zkAPI only**): GoTo [Can this workload stay on-device?](#graphnode-can-this-workload-stay-on-device).
+  - Case (else): `privateCloud` (**All modes** / **Cloud allowed**): GoTo [Can this workload stay on-device?](#graphnode-can-this-workload-stay-on-device).
+
+#### GraphNode: Can this workload stay on-device?
+- Question (yes or no): Can an offline open-weight model on the user's machine meet the task's quality, speed, and context needs (or does the user forbid any prompt from leaving the machine)?
+  - Info: Why ask: privacy comes first, and `Local ($0)` has zero remote leakage, zero token cost, and works identically under all three Security Profiles (§1.3, §4.3) [C1:10; C28:8-32].
+  - Answer (yes): GoTo [Local execution target](#graphnode-local-execution-target).
+  - Answer (no): GoTo [Is payment and account unlinkability required?](#graphnode-is-payment-and-account-unlinkability-required).
+
+#### GraphNode: Local execution target
+- Question (cases): Where should local inference run?
+  - Info: Why ask: built-in Cloak workers are sandboxed with zero HTTP server and verified SHA-256 weights, whereas external loopback servers are unverified third-party processes (§4.3) [C4:125-142; C29:209-264].
+  - Case (built-in worker): Use Cloak's built-in sandboxed local worker (`DoorRoute::Local` -> `vmlx-swift` MLX, `nanoattention`, or Metal `llama.cpp` + `libmtmd` on macOS; `llama-server` CPU/Vulkan on Windows and Linux) (§4.3).
+    - Info: Support: Ships on macOS (MLX + nano + Metal llama), Windows 11 (CPU/Vulkan llama), and Linux (Vulkan/CPU llama) [C4:125-142; C1:121]
+    - Info: Trodden: well trodden (default local chat and `$0` Connected Apps rail across all three OSes)
+    - Info: Leaks: Nothing leaves the device during inference; model weight downloads are separate HTTPS transfers (or opt-in P2P on macOS / Linux ≥6.7).
+  - Case (existing loopback server): Reuse an existing `127.0.0.1` loopback server (Ollama `:11434`, LM Studio `:1234`, `mlx-serve` `:11234`, Splash `:8000`, TensorFold/Basalt `:8080`, Jan `:1337`, or Darkbloom Local on macOS 27+) via Cloak's `DoorRoute::Local` (§4.3) [C29:67-123].
+    - Info: Support: Ships on macOS, Windows 11, and Linux (Darkbloom Local is macOS 27+ only) [C29:67-123; C71:3-48]
+    - Info: Trodden: well trodden (standard loopback discovery path when weights are already downloaded)
+    - Info: Leaks: Cloak tags external loopback servers `externalLoopbackUnverified` — plugins or remote relays inside the third-party server are outside Cloak's verification boundary [C29:209-264,388-397].
+
+#### GraphNode: Is payment and account unlinkability required?
+- Question (yes or no): Must each request be unlinkable at the payment and network layer (no reusable API key, OAuth account, or single crypto wallet), or is the Security Profile set to `anonCloud`?
+  - Info: Why ask: only `zkAPI` breaks payment linkability per turn, and `zkAPI` is currently **macOS-only** (§3.2, §4.1) [C60:266; D6:219].
+  - Answer (yes): GoTo [Unlinkable rail availability](#graphnode-unlinkable-rail-availability).
+  - Answer (no): GoTo [Cloud capability and trust priority](#graphnode-cloud-capability-and-trust-priority).
+
+#### GraphNode: Unlinkable rail availability
+- Question (cases): Which OS is running?
+  - Info: Why ask: `zkapi_supported_on_platform` is `true` only on macOS (`Virtualization.framework` + LUKS2 `payment-disk.img`); Windows lacks `payment-disk.vhdx` and Linux lacks Sealed VM launch (§3.2) [C60:265-266,442-448].
+  - Case (macos): Use **Anon Inference (`zkAPI`)** (`DoorRoute::Zkapi`) over Tor + Sealed Linux VM + local prompt rewriter (§4.1, §10.2). Serves real Anthropic Claude models (Tier 25+ requires `$5+` ETH deposit); read `references/beta-and-audit-risks.md` for the 30-day contract expiry and operator-pause asymmetry [D6:13,219; D2:115].
+    - Info: Support: Ships on macOS only (requires Pack 1 `linux_vm` and `cloak start`) [C60:266; C76:294-300]
+    - Info: Trodden: well trodden on macOS (non-streaming; ~35–78s turn settlement; buffered SSE on `/v1/messages` and `/v1/chat/completions`)
+    - Info: Leaks: Zero payment/IP linkage (`key reuse = 0`), but **no E2EE** — upstream model host sees locally reworded plaintext; content and timing can still correlate turns [D6:1-233].
+  - Case (windows or linux): **No unlinkable cloud rail exists on Windows or Linux yet.** Stay on [Local execution target](#graphnode-local-execution-target) if unlinkability is mandatory, or ask the user whether moving to `privateCloud` with an attested TEE (`NEAR AI`) or Tor-routed accountless wallet (`Boundless + Tempo` or `Venice`) is acceptable: GoTo [Cloud capability and trust priority](#graphnode-cloud-capability-and-trust-priority).
+
+#### GraphNode: Cloud capability and trust priority
+- Question (cases, first match): What is the primary requirement for this cloud workload (under `privateCloud`)?
+  - Info: Why ask: real Claude models, client-verified hardware E2EE, incremental streaming/tools, and accountless crypto payment do not all live on the same rail (§4.1).
+  - Case (real claude models): You need real Anthropic Claude models (`claude-sonnet-*`, `claude-opus-*`) with tools or coding workflows: use **Boundless + Tempo (`tempo`)** (accountless Tempo `USDC.e` HTTP 402 MPP over Tor + local rewriter) on all 3 OSes, or **Anon Inference (`zkapi`)** on macOS if payment unlinkability beats speed (§4.1) [C2:39-46; D2:114-115].
+    - Info: Support: `tempo` ships on macOS, Windows 11, and Linux (`zkapi` macOS only) [C1:122; C28:86-110]
+    - Info: Trodden: well trodden (default Cloak Private Cloud rail for coding agents needing real Claude models)
+    - Info: Leaks: Serving host sees locally reworded plaintext; single Tempo wallet/channel links activity on-chain and at Boundless; no verified contractual ZDR (`ProviderStandard`); non-cancellable once accepted [C28:86-110,766-771; C5:442].
+  - Case (attested e2ee): You want client-verified hardware TEE attestation plus end-to-end encryption so no gateway sees plaintext: GoTo [Attested E2EE choice](#graphnode-attested-e2ee-choice).
+  - Case (attested gateway): You want a client-verified Intel TDX gateway with per-reply Ed25519 receipts and contractual ZDR using your own API key: use **Phala (`phala`)** via `cloak-near` (local prompt rewording runs first; failed receipt withholds reply fail-closed) (§4.1) [C24:1-90].
+    - Info: Support: Ships on macOS (`0.10.10+`), Windows 11 (`0.11.0-beta.1`), and Linux (`0.11.0-beta.1`) [C1:276; C6:48,113]
+    - Info: Trodden: thin (non-streaming; gateway proof covers gateway and declared public commit, not model weights)
+    - Info: Leaks: Gateway TEE sees locally reworded plaintext; Phala API key links account; ZDR is contractual [C24:1-90; C28:320-344].
+  - Case (accountless open-weight or zdr crypto): You want accountless Base USDC (`x402`) without a consumer login for open-weight or ZDR models: use **Venice (`venice`)** (enforced `Private`/`TEE` tiers, Base USDC `x402` or BYO key, Tor or Direct) or **Surplus (`surplus`)** (fail-closed `/zdr` endpoint, Base USDC `x402`/Permit2) (§4.1) [D7:15-188; C28:60-84,112-136].
+    - Info: Support: Both ship on macOS, Windows 11, and Linux [C28:60-84,112-136]
+    - Info: Trodden: well trodden (`venice` supports streaming; `surplus` enforces contractual ZDR)
+    - Info: Leaks: Provider sees locally reworded plaintext; reused Base wallet or API key links turns; Venice `TEE` labels are provider-reported, not client-verified [D7:336-453; C28:60-84,112-136].
+  - Case (else): You want BYO-key OpenAI-compatible incremental streaming (Rust), enterprise residency / legacy `/v1/completions`, or specific model catalogs (`orbio_gateway`, `openrouter`, `engy`, `prime_inference`, `chutes`, `deepinfra`, `akashml`, `opengradient_private`, `opengradient_verified`, plus `0.11.0` Beta branch rails `pearl` and `malibu`): pick from the §4.1 rail table after telling the user that rail's exact retention and plaintext caveats.
+    - Info: Support: 9 main rails ship on macOS, Windows 11, and Linux (Chutes E2EE fails closed `501` everywhere and is `windows: false`; AkashML retains error logs up to 30 days; OpenRouter requires disabling Safety Retention in-account); `pearl` (`ef7a5465`) and `malibu` (`47d14dd4`) are live on `origin/beta @ 29151ab8` with `MACOS_ONLY` Workspace/Workbench UIs (§9.4) [C27:59-68; C28:164-318; B7; B9]
+    - Info: Trodden: thin to well trodden depending on provider (incremental SSE in Rust `cloak-door`; buffered SSE on macOS; `pearl` enforces zero cross-provider failover; `malibu` enforces `n=1`)
+    - Info: Leaks: Serving host (and gateway, where present) sees plaintext; API key/OAuth/wallet links account; OpenGradient OHTTP still forwards plaintext to commercial upstreams; Pearl defaults to `UnknownUserDeclared`; Malibu `all_verified` covers weight hashes only (non-TEE) [C25:1-43; C28:164-318; B7; B9].
+
+#### GraphNode: Attested E2EE choice
+- Question (yes or no): Does the request need multi-turn history, tool calling, streaming, or cross-OS packaging without manual worker staging?
+  - Info: Why ask: `Orbio Incognito` fails closed with `422 capability_unsupported` on streaming, tools, vision, structured outputs, or multi-role messages, and its Pack 5 worker only auto-downloads on macOS (§3.2, §4.1) [C26:25-45; C76:360-383].
+  - Answer (yes): Use **NEAR AI Cloud (`near`)** via `cloak-near`: client-verified Intel TDX + NVIDIA GPU ITA + **E2EE v4** + Ed25519 `/v1/signature/{id}` verification + hybrid PQ TLS (`X25519MLKEM768`, opt-in `require_pq`), optional 2-circuit Tor (`nearTor`) (§4.1) [C2:48-63; C23:1-132].
+    - Info: Support: Ships on macOS, Windows 11, and Linux (`cloak-near` bundled on all three OSes) [C1:122; C5:109]
+    - Info: Trodden: well trodden (0 GB local download; open-weight `owned_by == "nearai"` models only; non-streaming; buffered SSE in Incognito)
+    - Info: Leaks: Prompt encrypted to attested enclave, but NEAR API key links billing/timing to the NEAR account (enable `nearTor` to hide client IP) [C2:48-63].
+  - Answer (no): You may use **Orbio Incognito (`orbio_incognito`)** for single-turn text-only prompts on macOS (Pack 5 auto-downloaded; manual worker staging required on Windows/Linux), or **NEAR AI (`near`)** on all OSes (§4.1) [C26:1-65; C76:360-383].
+    - Info: Support: Ships inline on macOS (Pack 5); requires manual worker staging on Windows/Linux [C26:281-368; C76:360-383]
+    - Info: Trodden: thin (strictly single-turn text; never fails over; `422` on tools/streaming/vision/multi-role)
+    - Info: Leaks: Encrypted to attested enclave (Phala v2 / NEAR v3 / Orbio-Private), but `keyCustodyAppraised: false` and Orbio OAuth account/billing remain linked [C26:1-65; C28:346-394].
+
+Leaves at a glance:
+- Built-in local worker (`Local`): ships all 3 OSes (MLX/nano macOS-only); well trodden.
+- Existing loopback server (`Local`): ships all 3 OSes (`externalLoopbackUnverified` caveat); well trodden.
+- Anon Inference (`zkapi`): macOS only; well trodden on macOS.
+- Boundless + Tempo (`tempo`): ships all 3 OSes; well trodden (real Claude models).
+- NEAR AI Cloud (`near`): ships all 3 OSes; well trodden (E2EE v4 + TDX/GPU TEE).
+- Orbio Incognito (`orbio_incognito`): macOS Pack 5 inline (manual on Win/Linux); thin (single-turn text only).
+- Phala (`phala`): ships all 3 OSes; thin (gateway TDX + signed receipt).
+- Venice (`venice`) / Surplus (`surplus`): ships all 3 OSes; well trodden (accountless Base USDC / ZDR).
+- BYO-key OpenAI-compat / OpenGradient rails (+ `0.11.0` Beta `pearl`, `malibu`): 9 main rails ship all 3 OSes (Chutes E2EE `501`); `pearl`/`malibu` on beta branches (`--include-beta`); thin to well trodden.
+
+### 4.3 Local inference, loopback discovery, and model management
+**For:** coding agents, autonomous/headless
+
+**Understand**
+- **macOS built-in workers** run as three App-Sandboxed zero-HTTP helpers communicating via `RewriterKit.Frames` binary stdin/stdout IPC: `vmlx-worker` (Pack 2, Apple MLX + JANGH2/2L/4M + DSpark MTP + `MLXVLM`), `nano-worker` (`nanoattention` Zig+Metal NVFP4 + DFlash 2), and `llama-worker` (Metal `llama.cpp b12858` + `libmtmd` vision + GBNF prompt rewriter `Qwen 3.5 9B`) [C4:125-130].
+- **Windows and Linux built-in workers** run `llama-server` (`b12858`) with CPU + Vulkan (and `mtmd.dll` vision on Windows); CUDA/ROCm can be staged in custom Linux builds [C1:121; C5:108].
+- **Strict loopback discovery (SM-23):** Loopback probes (`is_strict_loopback_endpoint` + `build_loopback_http_client`) accept literal `127.0.0.1` or `::1` only with `no_proxy()` and HTTP redirects disabled (non-loopback rejected fail-closed): Splash (`:8000`), TensorFold/`llama-server`/Basalt (`:8080`), `mlx-serve` (`:11234`, `INTEGRATIONS.md` cites `ddalcu/mlx-serve v26.11.4`), LM Studio (`:1234`), Ollama (`:11434`), Jan (`:1337`), and Darkbloom Local (`~/.darkbloom/local.json`, macOS 27+) [C2; C29:67-123; C89].
+- **Local AI hardening (`SM-22`..`SM-25` on `origin/main`):**
+  - `SM-22`: Local AI MCP tools enforce `PermissionCenter` scopes and `confine_local_model_path` (§6.5) [C48; C49; C88].
+  - `SM-23`: Strict literal loopback client (`127.0.0.1`/`::1`, no proxies/redirects); Ollama blob resolution verifies `GGUF` magic bytes, and Hugging Face cache symlink resolution is confined inside the HF cache root [C88; C89].
+  - `SM-24`: MLX LoRA training validates all CLI flags/paths and emits `-c lora_config.yaml` cleanly to prevent flag injection [C88].
+  - `SM-25`: `ScrubEngine::scrub_text_with_options` supports PII-only scrubbing for local training and session imports [C51].
+- **Verified local catalog entries (`tested-local-models.json`):** Includes `bioemu2-mlx` (`bios-labs/BioEmu2-MLX`, 2.0 GB download / 10.7 GB RAM, 16 GB+ Apple Silicon Mac, §9.4) and experimental TensorFold **`EXL3`** candidate `inkling-mini-exl3` (`grantoverton/Inkling-2-Mini-EXL3`, 24 GB+ RAM) [C2; C92]. Neither `oQh` nor `mlx-serve v26.12.3`/`v26.12.4` exists anywhere in pinned Cloak source (§11.1).
+- **OpenFace, Swarm Wave B1, and Pirate Face (`origin/beta @ 29151ab8`, Wave #1 `1472bb77`):**
+  - Multi-mirror HTTPS + Tor v3 `.onion` mirror + **Wave B1 offline gzipped ETag snapshot** (`/api/v1/snapshot/catalog.jsonl`, 6h TTL, zero-query-leak local search) + selective `--include` shard expansion [B5].
+  - **Pirate Face (`pirateface.co`):** Spotlight, multi-quant lookup, rescue downloads, and reverse SHA-256 search with anti-TOCTOU `cloak.pirateface.lookup.v1` fingerprint; carries **no** standalone Ed25519 witness attestation and upgrades to `OpenFaceWitnessAttested` **only** when matched against a full local OpenFace snapshot [B4].
+  - Optional `librqbit` P2P sharing is confined by macOS Seatbelt (`sandbox-exec`), Linux **kernel ≥6.7 / Landlock ABI v4+ + seccomp-BPF**, and is **disabled fail-closed on Windows** (`job-only-unconfined`) [C1:273; C63:57-135]. P2P is hard-blocked in `localOnly`, `anonCloud`, and Offline Session, and never routed over Tor [C17:395-406].
+  - **Zero MCP tools** exist for OpenFace, Swarm, or Pirate Face (only CLI `cloak models share-status|inspect-torrent|openface-search|share-pack`, 14 FFI ops, and Tauri commands; no Pirate Face CLI subcommand yet) [B4; B5; C37].
+- **Cloak Local Benchmarks V1 (`origin/beta @ 29151ab8`, Wave #13):**
+  - Runs 100% offline loopback benchmarks (`speed-mem-v1` and 12-case `tool-call-v1`, default `http://127.0.0.1:8742`, `--api-key-env`, zero raw keys stored) via macOS SwiftUI (`LocalBenchmarksView`) or Rust CLI `cloak bench {run|list|inspect|verify|submit}` (33rd Rust CLI subcommand; **0 `cloak_bench_*` MCP tools**) [B15].
+  - Emits Ed25519 JCS-signed `cloak-bench/1` receipts (32 KiB canonical payload cap, `O_NOFOLLOW` signing-key read), uses a fail-closed no-redirect HTTP client, enforces narrow-only `--profile` (cannot widen active Security Profile), previews exact redacted JSON on `submit` (requires explicit `--yes`), and hard-blocks clearnet submission in `LocalOnly`, `AnonCloud`, and `Strict Offline Session` [B15].
+
+**Watch out**
+- External loopback servers carry `externalLoopbackUnverified`: Cloak cannot verify whether plugins or proxies inside Ollama, LM Studio, or `mlx-serve` forward requests off-device [C29:209-264,388-397].
+- In Rust `cloak-cli`, `cloak models unload` intentionally exits `1` rather than lying success, because no managed `llama-server` process is attached to a one-shot CLI invocation [C37:997-1005,2067-2071].
+
+**Build**
+- Rust `cloak-cli` (Windows/Linux) model commands: `cloak models list|pull|ps|load|rm|update|inspect|check|overrides|share-status|inspect-torrent|openface-search|share-pack [--json]` [C37:80,200-236,961-1089].
+- Check OpenFace P2P eligibility on Linux/Windows: `cloak models share-status --json` [C37:200-236].
+
+### 4.4 Smart Private Cloud failover and economy routing
+**For:** coding agents, autonomous/headless
+
+**Understand**
+- Opt-in Smart Private Cloud failover routes around degraded cloud rails using normalized outcomes and cooldowns (`failover.rs`, mirrored to Swift via `CloakFFI`) [C7:666-677; C21:40-149]:
+  - `TemporarilyBusy` (`429`/`529`/rate-limited): **model-scoped cooldown** (`Retry-After` clamped `5–180s`, default `60s`), allows fallback without penalizing the entire provider [C21:40-149].
+  - `Unavailable` (`502`/`503`/`504`/Tor/unreachable pre-accept): **provider-wide `120s` cooldown**, allows fallback [C21:40-149].
+  - `FundingRequired` (`402`/depleted wallet/deposit): **provider-wide `300s` cooldown** (never shortened by a subsequent `120s` outage), allows fallback [C21:204].
+  - `AuthOrAuthorizationFailure` (`401`/`403`), `UnsupportedCapabilityOrContext` (`400`/`404`/`413`/`422`), `UserCancelled`, and `AcceptedOutcomeUncertain` (paid request already accepted upstream): **`0s` cooldown, `allowsFallback: false`** (prevents double-paying a second rail) [C21:40-149].
+- **`0.11.0` Cloud hardening (`origin/main`):**
+  - `surplusRequireZDR` defaults to **`true`** (`AppSettings.swift`) [C94].
+  - `isDefinitePreChargeFailure` includes HTTP `501` plus `offline_session*`, `wallet_terms_required`, `chutes_e2ee_not_configured`, and `tor_required`, releasing pre-send spend holds cleanly without false `Ambiguous` promotion [C7].
+- Request header `X-Cloak-Route: local | economy | auto-economy` lets agents request local or economy routing; when economy routing runs, Cloak emits `X-Cloak-Economy-Decision` and `X-Cloak-Economy-Reason` response headers [C7:823,1133-1136; C12:1293-1296,1563-1568].
+
+**Rules**
+- Rely on Cloak's three hard non-escalation guarantees:
+  1. Smart Auto-Failover **never** escalates off `Local ($0)` to a cloud rail (`primary.isCloud == true` required; only explicit per-app `allowedAlternatives` can add cloud fallback when `localOnly == false`) [C7:675; C21:247].
+  2. **Strict privacy boundary (`Door.MacRoute.requiresStrictPrivacyBoundary`):** `.near`, `.phala`, `.orbioIncognito`, `.openGradientPrivate`, and `.openGradientVerified` **fail closed with `503`** rather than silently downgrading to a lower-privacy rail [C7; C12:851; C21:247].
+  3. **`DoorRoute::Pearl`** (`0.11.0` Beta) enforces **zero cross-provider failover** [B7].
+
+**Platform gaps**
+- macOS Swift puts `Surplus` 3rd (`fast`/`coding`) or 4th (`reasoning`), whereas Rust `cloak-door` `ProviderHealth::failover()` only auto-fails over among the 4 core rails (`Near`, `Venice`, `Tempo`, `Zkapi`), excluding `Surplus` and compat rails [C12:855; C21:11-37].
+
+---
+
+## 5. Cloak Incognito HTTP Gateway (`127.0.0.1:8742`) & Coding Agent Wiring
+
+### 5.1 Endpoints, authentication, headers, limits, and streaming
+**For:** all agents
+
+**Understand**
+- Cloak Incognito binds strictly to `127.0.0.1:<port>` (default `8742`, configurable `1024..65535`; `acceptLocalOnly = true` on macOS, `Ipv4Addr::LOCALHOST` in Rust) [C5:460; C7:392; C8:5-163; C12:561-570].
+- **Authentication:** Every LLM and Context endpoint accepts either `Authorization: Bearer <token>` (checked first) or `x-api-key: <token>` [C7:624-644; C12:767-773].
+  - Standard Connected App key: `cloak-<64 lowercase hex>` (256-bit random; shown once at creation; only SHA-256 hash stored and compared in constant time) [C7:86-100; D2:34].
+  - Remote MCP lease token: `cloak-rmcp-<64 lowercase hex>`, restricted strictly to `GET /v1/context/capabilities` and `POST /v1/context/mcp` (any other route returns `403 remote_mcp_scope_violation`) [C7:622-638; C12:807-813; C47:11,92-97].
+- **CSRF / Browser origin blocking:** Any request carrying an `Origin` header or `Sec-Fetch-Site: cross-site` is rejected with `403 browser_origin_denied` [C11:47; C12:760-765; C13:51].
+
+**Build**
+Complete HTTP route table (macOS Swift `CloakDoor` vs. Rust `cloak-door`):
+
+| Method & Path | Auth | macOS Swift | Rust `cloak-door` | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET /healthz` | None (origin-checked) | **Not implemented** (`401` unauth / `404` auth) [C7:643-644,750] | **200 OK** [C12:718,885-889] | Returns `{ok, service, paused, securityProfile, defaultRoute}` |
+| `GET /v1/models` | App key | Yes [C7:718-721] | Yes [C12:708,891-901] | Cloud model lists cached 60s; pass `X-Cloak-Health-Check: 1` to avoid incrementing usage |
+| `POST /v1/chat/completions` | App key | Yes [C7:739-745] | Yes [C12:709,1141] | OpenAI Chat Completions wire format |
+| `POST /v1/completions` *(Beta)* | App key | Yes (`pearl` branch) [B7] | Yes (`pearl` branch) [B7] | Legacy completions endpoint added for `DoorRoute::Pearl` |
+| `POST /v1/responses` | App key | Yes [C7:739-745; C9:50-57] | Yes [C12:710] | OpenAI Responses API (used by Codex `wire_api = "responses"`) |
+| `POST /v1/messages` | App key | Yes [C7:739-745; C9:30-47] | Yes [C12:711] | Anthropic Messages API (accepts `?beta=true`; auto-maps unknown Claude aliases) |
+| `POST /v1/messages/count_tokens` | App key | Yes [C7:722-723] | Yes [C12:712,903-912] | On-device `ceil(chars/4).max(1)` estimate, zero network |
+| `POST /v1/embeddings` | App key | Yes [C7:729-738] | Yes [C12:713,914-942] | Strictly `local` only (`403 embeddings_local_only`); runs Secret Tripwire pre-send |
+| `POST /v1/decisions`, `POST /v1/systemone` | App key | Yes [C7:724-728,1334-1349] | Yes [C12:714-715,944-963] | System One Decision Engine (loopback runner or heuristic fallback) |
+| `GET /v1/context/capabilities` | App key or `cloak-rmcp-` | Yes (host only) [C48:52] | Yes (host only) [C12:719] | Returns endpoints, scopes, MCP tools (schema differs: §6.5) |
+| `GET /v1/context/{profile,memory,projects}`, `POST /v1/context/{search,drafts}` | App key | Yes (host only) [C48:54-65] | Yes (host only) [C12:720-724] | `PermissionCenter`-gated (§6.5) |
+| `POST /v1/context/mcp` | App key or `cloak-rmcp-` | Yes (host only) [C48:71] | Yes (host only) [C12:726] | Streamable HTTP JSON-RPC 2.0 MCP server (57 `origin/main` tools / **79 live `origin/beta` tools** + 1 dev-gated; §6.5) |
+| `ANY /v1/context/{financial,publish}` | App key | Hard-blocked `403` [C48:73-75] | Hard-blocked `403` [C12:725-726] | Permanently `permission_forbidden` (audited) |
+| `ANY /v1/context/posture` *(Beta)* | App key | Hard-blocked `403` (`origin/beta`) [B2; B3] | Hard-blocked `403` (`origin/beta`) [B2] | 3rd permanently hard-blocked scope (`modify_security_posture`, §6.6) |
+| `GET /v1/cloak/private-pay/capabilities`, `POST /v1/cloak/private-pay/propose` | App key | **404 (not implemented)** | Yes (host only, 64 KiB cap) [C12:727-728] | Propose-only host Touch-ID/Hello shielded-pay reservation |
+
+Hard request bounds and wire rules:
+- **Content-Type:** `application/json` required on all LLM/embedding/decision POSTs (`415 unsupported_media_type`) [C10:26-29; C12:775-778].
+- **HTTP & body caps:** `8 MiB` max LLM/embedding body (`413 request_too_large`); macOS Swift also enforces `16 KiB` max HTTP header block (`431`), HTTP/1.1 only (`505`), no duplicate singleton headers (`400`), and required `Content-Length` or chunked transfer (`411`) [C8:10-67,132; C12:46,907,1147]. Rust enforces tighter caps on `/v1/decisions`, `/v1/systemone`, `/v1/context/drafts`, `/v1/context/mcp` (`512 KiB`), `/v1/context/search` (`256 KiB`), and `/v1/cloak/private-pay/propose` (`64 KiB`) [C12:949,1033,1045,1085,1114].
+- **Chat payload caps:** `model` ≤ 256 UTF-8 bytes; `messages` non-empty and ≤ 4,096; `roles` strictly in `{system, developer, user, assistant, tool, function}`; `n` omitted, `null`, or `1`; **`store: true` rejected (`400`)**; `image_url` must start with `data:` (no remote URLs); `file` must supply `file_data` and omit `file_id`; rewritten transcript ≤ `8 MiB` [C10:22-104,183; C14:15-115,164-166].
+- **Per-user-message cap (critical):** Any single `role == "user"` message longer than **`10,000` characters** is rejected with **`413 input_too_long`** across **all routes** (including `Local ($0)` and `NEAR`) [C10:102-103; C11:56-58; C14:112-113,194-198].
+- **Streaming SSE (`stream: true`):**
+  - **macOS Swift:** always **buffered SSE** on `/v1/messages`, `/v1/responses`, and `/v1/chat/completions` so alias restoration and `SpendLedger` settlement finish atomically before emitting SSE events [C7:1128-1136].
+  - **Rust `cloak-door`:** **true incremental SSE** on `POST /v1/chat/completions` for 8 routes (`Local`, `PrimeInference`, `OpenRouter`, `Engy`, `DeepInfra`, `AkashMl`, `Chutes`, `OrbioGateway`), restoring aliases live in prose while buffering `ToolCallDelta` frames and never rehydrating aliases inside tool arguments; **buffered SSE** on all other routes and on all `/v1/messages` and `/v1/responses` calls [C12:1443-1516; C15:41-168].
+  - **`OrbioIncognito`:** rejects `stream: true` with `422 capability_unsupported` on all OSes [C7:862-864; C12:1436-1442].
+- **Cloak-specific headers:**
+  - Request headers: `X-Cloak-Session-Id` (≤128 ASCII chars, scopes `RedactionMap` up to 64 LRU sessions per app), `X-Cloak-Task-Id` (Taskmarket margin enforcement), `X-Cloak-Health-Check: 1` (zero-usage `/v1/models` probe), `X-Cloak-Route` (`local`, `economy`, `auto-economy`), `X-Cloak-Retry-Count`, `X-Cloak-Local-Retry`, `X-Cloak-Lean`, `X-Cloak-Thinking-Budget`, `X-Cloak-Repetition-Guard` (Rust), `X-Cloak-Purpose` (macOS Context API) [C7:436-458,661,823; C12:177-191,892,1293].
+  - Response headers: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, optional **`X-Cloak-Privacy-Mode: degraded-regex-only`** (response-only!), `X-Cloak-Prompt-Cache-Hit-Pct`, `X-Cloak-Economy-Decision`, `X-Cloak-Economy-Reason` [C7:1133-1136; C12:876-883,1563-1659].
+
+**Watch out**
+- Tempting: paste a large source file or git diff (>10,000 chars) into a single `user` message and expect `Local ($0)` to accept it. `Asked.read` enforces the 10,000-character user-message cap on every route (`413 input_too_long`); pass large context in `tool` / `system` messages or chunk across messages [C10:102-103; C14:112-113].
+- Tempting: send `POST /v1/chat/completions` with a Claude alias like `claude-sonnet-4-6` on `tempo` or `zkapi` when the catalog expects a provider-qualified ID (`anthropic/claude-sonnet-4-6`). OpenAI `/v1/chat/completions` returns `404 model_not_found` on `tempo`/`zkapi`; query `GET /v1/models` first, or use `/v1/messages` which auto-maps unknown Claude aliases [C7:790-795; C12:535-536].
+- Tempting: probe `GET /healthz` on macOS. Only Rust `cloak-door` exposes unauthenticated `/healthz`; macOS returns `401` unauthenticated (auth runs before route dispatch) and `404` authenticated. Use `GET /v1/models` with `X-Cloak-Health-Check: 1` for cross-OS gateway checks [C7:643-644,718-721; C12:885-892].
+
+### 5.2 Wiring the 14 coding agents and IDEs
+**For:** coding agents
+
+**Understand**
+Both macOS Swift (`CloakFFI`) and Rust/Windows/Linux share the exact same 14-tool `AgentAutoWirer` in `core/crates/cloak-core/src/agents.rs` [C16:12-88,241-525]. Wiring saves reversible `0600` backups in `~/.cloak/agent-backups/` (or `<data_dir>/agent-backups` in Windows Tauri) and preserves backups on disconnect (except `hermes`, which removes its profile backup on unwire) [C16:275,348; C72:248].
+
+**Build**
+All 14 supported tools (`cloak agents detect|wire|unwire` in Rust CLI; **Settings -> Connected Apps** in macOS/Windows/Linux UI) [C16:12-525; C37:74,837-897; C72:146-248]:
+
+| Tool ID | Wiring Mode & LLM Config Path | Key Env Vars / Wire Details | Context MCP (`cloak-context`) |
+| :--- | :--- | :--- | :--- |
+| `claude-code` | Native: `~/.claude/settings.json` (`env.*`) | `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` | `~/.claude.json` (HTTP) |
+| `antigravity` | EnvProfile: `~/.cloak/agents/antigravity.{env,fish,ps1,cmd}` | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY` | `~/.gemini/config/mcp_config.json` (HTTP) |
+| `opencode` | Native: `~/.config/opencode/opencode.json` | `provider.cloak` (`@ai-sdk/openai-compatible`) | Same file (`mcp.cloak-context`, `remote`) |
+| `goose` | Native: `~/.config/goose/config.yaml` (Win: `%APPDATA%\Block\goose\config\config.yaml`) | `GOOSE_PROVIDER=openai`, `OPENAI_HOST`, `OPENAI_BASE_PATH=v1/chat/completions`, `OPENAI_API_KEY` | Same file (`cloak mcp-bridge` stdio) |
+| `grok-build` *(+ Cursor)* | EnvProfile: `~/.cloak/agents/grok-build.{env,fish,ps1,cmd}` | `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `XAI_API_BASE`, `XAI_API_KEY` | `~/.cursor/mcp.json` (HTTP) |
+| `codex` | Native + Env: `~/.codex/config.toml` + `codex.*` | `[model_providers.cloak]`, **`wire_api = "responses"`**, `env_key = "CLOAK_CODEX_API_KEY"` | Same file (`[mcp_servers.cloak_context]`) |
+| `pi` | Native: `~/.pi/agent/models.json` | `providers.cloak` (`api: "openai-completions"`) | `~/.pi/agent/mcp.json` (HTTP) |
+| `prime-agent` | Native: `~/.prime/agent/models.json` | `supportsStore: false`, `sendSessionAffinityHeaders: false` | `~/.prime/agent/mcp.json` (HTTP) |
+| `fx` | Native + Env: `~/.fx/settings.json` + `fx.*` | `CLOAK_FX_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_API_KEY` | Fallback `~/.cloak/agents/fx-mcp.json` |
+| `hermes` | Native + Plugin + Env: `~/.hermes/config.yaml` + `plugins/model-providers/cloak/` | `X-Cloak-Session-Id` affinity, `$0` local `auxiliary` (`cloak-local-only`) [C72:162-248] | Same `config.yaml` (`mcp_servers.cloak-context`) |
+| `aider` | EnvProfile: `~/.cloak/agents/aider.{env,fish,ps1,cmd}` | `OPENAI_API_BASE`, `OPENAI_BASE_URL`, `OPENAI_API_KEY` | Fallback `~/.cloak/agents/aider-mcp.json` |
+| `cline` | EnvProfile: `~/.cloak/agents/cline.{env,fish,ps1,cmd}` | OpenAI + Anthropic base URL & API key vars | `~/.cline/mcp_settings.json` (HTTP) |
+| `continue` | EnvProfile: `~/.cloak/agents/continue.{env,fish,ps1,cmd}` | `OPENAI_BASE_URL`, `OPENAI_API_KEY` | `~/.continue/config.yaml` (`cloak mcp-bridge`) |
+| `zed` | EnvProfile: `~/.cloak/agents/zed.{env,fish,ps1,cmd}` | OpenAI + Anthropic base URL & API key vars | `~/.config/zed/settings.json` (`cloak mcp-bridge`) |
+
+**Rules**
+- Always include `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` when wiring Claude Code.
+  - Why: it disables background telemetry, update checks, and error-reporting pings to Anthropic so traffic stays routed to `127.0.0.1:8742` [D2:85; C16:524-525].
+- If the user has an existing `claude.ai` OAuth login in Claude Code, use `ANTHROPIC_AUTH_TOKEN=cloak-...` (instead of `ANTHROPIC_API_KEY`) when launching Claude Code manually.
+  - Why: `ANTHROPIC_API_KEY` can collide with a saved `claude.ai` OAuth session, whereas `ANTHROPIC_AUTH_TOKEN` forces `Authorization: Bearer` straight to Cloak Incognito (note `AgentAutoWirer` writes `ANTHROPIC_API_KEY` by default) [D2:76-82; C16:524-525].
+- Never hardcode a `cloak-<64 hex>` key in tracked repository files; prompt the user to paste their one-time key into an untracked env file or Cloak's 1-click wirer [D2:34,200-204].
+  - Why: Cloak displays a key only once and stores only its SHA-256 hash; leaking a key into git requires immediate revocation and rotation.
+
+**Platform gaps**
+- On Windows with WSL2, Cloak probes WSL2 coding tools via `wsl.exe` separately and flags them for manual gateway setup rather than silently rewriting Linux-side dotfiles across the VM boundary [C6:64; C16:241-325].
+- For `goose`, `continue`, and `zed`, Context MCP wiring relies on `cloak mcp-bridge`, which exists in Rust `cloak-cli` (Windows/Linux) and is **not** in macOS's Swift `cloak` CLI (§6.5, §8.1) [C16:411-422; C37:72; C38:13-17].
+
+**Test**
+Verify any newly wired client with zero token spend before running a prompt:
+```bash
+curl -fsS http://127.0.0.1:8742/v1/models \
+  -H "Authorization: Bearer $CLOAK_KEY" \
+  -H "X-Cloak-Health-Check: 1"
+```
+Confirm HTTP 200 and non-empty `data[].id`, then optionally test `/v1/messages/count_tokens` (on-device, zero network) [C7:661,722; C12:892,903].
+
+### 5.3 Error codes and recovery
+**For:** coding agents, autonomous/headless
+
+**Understand**
+- OpenAI/default routes return `{"error":{"message":"...","type":"<code>","code":"<code>","param":null}}` [C11:20-44; C13:109-138].
+- **Critical `/v1/messages` caveat:** Anthropic wire endpoints map errors to coarse Anthropic `type` strings (`authentication_error`, `permission_error`, `not_found_error`, `request_too_large`, `rate_limit_error`, `api_error`, `invalid_request_error`) and **drop Cloak's granular machine `code`** (`security_profile_blocked`, `secret_blocked`, `neural_pii_unavailable`, `spend_ledger_corrupted`, `budget_limit_exceeded`) [C11:27-40; C13:110-127]. Inspect both HTTP status and `error.message` on `/v1/messages`.
+
+**Build**
+High-frequency error codes and exact recovery steps:
+- `400 secret_blocked` / `secret_detected`: Private Data Mask matched a credential in outbound JSON or `/v1/context/drafts` [C7:735,844; C12:1185; C48:181]. Remove the secret (or run `cloak scrub --check` to locate exact lines without printing values); on macOS cloud rails, the user can choose **Block**, **Scrub & Send**, or **Reroute Local** in the Tripwire HUD (8s timeout) [C7:108-115,846-858].
+- `400 invalid_request` / `malibu_unsupported_n`: check `store: true` (remove), `n > 1` (set `1`; Malibu explicitly returns `malibu_unsupported_n`), remote image URLs (use `data:` URI), `file_id` (use `file_data`), or duplicate singleton headers on macOS [C8:16-38; C10:34-100; B9].
+- `401 invalid_api_key`: key missing, revoked, or wrong header; regenerate/rewire in **Settings -> Connected Apps** [C7:636-659; C13:43].
+- `402 budget_limit_exceeded` / `task_margin_budget_exhausted` / `insufficient_funds`: global/per-app spend cap, Taskmarket margin cap, or provider balance depleted (§7.2). Report the exact limit to the user; never retry in a loop [C7:969,1009; C12:1330,1416; C22:71-73].
+- `403 security_profile_blocked` / `private_cloud_off` / `offline_session_active` / `offline_session_enforced`: route or egress forbidden by active Security Profile, app `localOnly` switch, or Strict Offline Session (§3.3). Switch to `local` or ask the user whether to adjust Settings [C7:597-598,697; C12:1164,1426; C47; C48; B1].
+- `403 browser_origin_denied`: client sent `Origin` or `Sec-Fetch-Site: cross-site`; strip browser CORS headers from non-browser HTTP clients [C11:47; C12:760-765].
+- `403 remote_mcp_scope_violation` / `remote_mcp_tool_forbidden`: `cloak-rmcp-*` token called an LLM/non-MCP endpoint or a local-only MCP tool (Local AI, Regents, 5 mutating/exec Notebook tools, `cloak_pack_rehearse_handoff`, or `cloak_malibu_*`) (§6.5, §6.6) [C7:629; C12:809; C47; B1; B2; B9].
+- `403 permission_denied` / `permission_forbidden` / `permission_budget_exhausted` / `handoff_secret_detected`: Context API scope not granted, hard-blocked (`read_financial_info`, `external_publication`, or `origin/beta` `modify_security_posture`), temporary budget spent, or read-time `PrivacyShield` blocked a secret in a handoff pack (§6.5, §6.6) [C48:89; C50:296-324; B2].
+- `404 model_not_found`: unknown model on `tempo`/`zkapi` via `/v1/chat/completions`; fetch `GET /v1/models` and pass an exact ID [C7:792-794; C12:535-536].
+- `409 policy_epoch_drift` / `handoff_tampered_or_stale` *(Beta)*: D1–D6 posture changed after a Personal Agent Home proposal was created (atomically transitioned `Pending -> Stale`), or live `O_NOFOLLOW` SHA-256 verification failed on a handoff pack (§6.6) [B2].
+- `413 request_too_large` / `input_too_long`: HTTP body > `8 MiB` or a single `user` message > `10,000` characters; shrink or move large blobs out of the `user` message [C8:67,132; C10:102-103; C14:195].
+- `422 capability_unsupported`: streaming/tools/vision/multi-role sent to `orbio_incognito`; switch rails (never silently downgraded) [C7:863; C12:1439; C26:25-45].
+- `429 malibu_quota_exhausted` *(Beta)*: Malibu pre-beta credit/rate quota exhausted; surface cleanly without retrying in a tight loop [B9].
+- `501 chutes_e2ee_not_configured` / `upstream_crypto_spec_required`: `chutes_e2ee_enabled` toggled on (Chutes E2EE fails closed), or Bio/Molecule `UnverifiedProtocolEnvelope` hit a missing upstream cryptographic spec (§4.1, §9.4) [C27:59-68; C85].
+- `502 attestation_failed` / `phala_receipt_failed` / `rewrite_failed` / `venice_other_model`: hardware attestation, receipt check, local rewriter, or Venice tier integrity failed closed — treat as a genuine safety halt, do not bypass [C11:64,77,91; C24:1-90; D7:336-453].
+- `503 connected_apps_paused` / `app_paused` / `cloak_stopped`: user paused Cloak or this app; wait for user to resume [C7:585,596,657; C12:456-458].
+- `503 neural_pii_unavailable`: `NewmeanPII` enabled with fail-closed `block` policy while model is unloaded or errored (also triggers on Rust `DoorRoute::Local` due to a known Rust gap — §6.1) [C12:1263-1284; C20:28-150].
+- `503 spend_ledger_corrupted`: corrupt `spend-receipts.json` / `spend-ledger.json` quarantined fail-closed; user must explicitly inspect backup and reset ledger in UI (§7.2) [C22:147-155,319-323].
+
+---
+
+## 6. Privacy Shield, Secret Scrubbing, MCP Firewall & Local Context API
+
+### 6.1 Private Data Mask, reversible aliases, `NewmeanPII`, and local prompt rewriter
+**For:** all agents
+
+**Understand**
+Cloak applies three distinct local protection layers with non-overlapping jobs [C4:192-210; C19:200-341; D1:113-117]:
+1. **Private Data Mask (formerly Secret Tripwire):** Strips invisible Unicode smuggling characters (`U+00AD`, `U+200B..200F`, `U+202A..202E`, `U+FEFF`, tag blocks) and streams JSON to catch duplicate keys and object keys (skipping only valid base64 media data URIs) [C19:200-226,592-632]. Detects PEM private keys (full & truncated), AWS/Anthropic/OpenAI/GitHub/Stripe/Slack keys, JWTs, Bearer tokens (ignoring `cloak-<64 hex>` keys), wallet private keys, Zcash spending/viewing keys, shielded wallet secrets, 12–24 word BIP-39 seeds, and 16 `.env` secret key patterns [C19:324-341,552-586].
+2. **Reversible Alias Masking (`RedactionMap`) + opt-in `NewmeanPII`:**
+   - Masks structured patterns (`PATH`, `EMAIL`, `ETH`, `ENS`, non-loopback `IP`; Rust also masks `SHIELDED_ADDR` `0zk1`/`u1`/`zs1` and `NOTE_REF`) plus custom Private/Project Terms (`[ENTITY_N]`) across message contents, tool arguments, tool descriptions, system prompts, and reasoning [C19:47-56,120-132].
+   - **Critical invariant — `tool_calls` non-rehydration:** When replies return, Cloak restores aliases **only** in human-facing prose (`content`, `reasoning_content`, `reasoning`) and **structurally NEVER rehydrates aliases inside `tool_calls` or `function_call` arguments** (both buffered and Rust incremental SSE) [C15:84-105; C19:302-318].
+   - **On-device `NewmeanPII`** (opt-in, 12.1 MB, SHA-256 verified, 9 entity alias kinds, 70-term developer allowlist): **fails closed by default (`503 neural_pii_unavailable`)** when unloaded or errored; if the user explicitly opts into **Use basic checks** (`allow_degraded_regex_only`), Cloak falls back to regex + Private Terms and emits the HTTP **response** header `X-Cloak-Privacy-Mode: degraded-regex-only` [C7:1136; C12:1658; C19:652-657; C20:28-150].
+3. **Local Prompt Rewriter (`Qwen 3.5 9B`, 5.69 GB GGUF on `llama.cpp`):** Paraphrases writing style on `role == "user"` text before egress on cloud rails **other than** `local`, `near`, `orbio_incognito`, and `opengradient_private`; fails closed on error [C4:208; C7:873-874; C17:138-140]. **Preserves code, identifiers, paths, URLs, numbers, and exact quotations verbatim** — it is an anti-stylometry layer, NOT a secret/PII redactor [D1:115,124].
+
+**Rules**
+- Never treat an un-rehydrated `[EMAIL_1]` or `[PATH_1]` inside a model's `tool_calls` arguments as a bug or try to disable alias masking to "fix" it.
+  - Why: blocking alias restoration inside `tool_calls` prevents prompt-injected models from exfiltrating masked user PII via shell or HTTP tool calls [C15:84-105; C19:302-318].
+- Never pass `X-Cloak-Privacy-Mode` as a client request header; read it only from HTTP responses to detect degraded regex-only operation [C7:1136; D2:99].
+  - Why: Cloak emits `X-Cloak-Privacy-Mode: degraded-regex-only` on responses when `NewmeanPII` degrades; clients cannot set it.
+
+**Platform gaps**
+- macOS Swift skips `NewmeanPII` on `DoorRoute::Local` so local chat never blocks on cloud PII availability; **Rust `cloak-door` currently does NOT skip `NewmeanPII` on `DoorRoute::Local`**, so enabling `neural_pii: true` + `block` without the model downloaded returns `503 neural_pii_unavailable` even on `$0` local requests on Windows/Linux [C7:909; C12:1263-1274].
+- On macOS, a cloud Secret Tripwire hit pops an interactive HUD (**Block**, **Scrub & Send**, **Reroute Local**); in Rust `cloak-door`, it immediately returns `400 secret_blocked` [C7:846-858; C12:1178-1187].
+
+### 6.2 Decision graph: choosing a tool, context, or secret-protection boundary
+**For:** all agents, MCP/tool integrators
+
+How to use it:
+- Walk this graph whenever an agent needs to wrap a tool server, read/write local user context, scan files/diffs, use 1Password or SSH keys, or isolate shell execution.
+- Start at [What crosses the boundary?](#graphnode-what-crosses-the-boundary), read every `Info:` bullet, choose the matching branch, and follow `GoTo` to a leaf.
+
+For every boundary:
+- Never echo raw secrets in tool responses, audit logs, or chat output; Cloak's `scrub`, `mcp-proxy`, `remote_mcp`, and `secrets_broker` audit logs are structurally secret-free [C39:168-180; C47:132-142; C51:13-17; C52:420-434].
+
+The graph:
+
+#### GraphNode: What crosses the boundary?
+- Question (cases, first match): What capability or data is crossing between the agent and the host/tools?
+  - Info: Why ask: Cloak has six separate fail-closed mechanisms for MCP tools, local context, git/file scanning, 1Password/SSH credentials, and shell isolation — picking the wrong one leaves an unguarded path or fails on the wrong OS.
+  - Case (third-party stdio mcp): Wrapping an external or untrusted local stdio MCP server so it cannot leak secrets, run mutating tools, or inject prompts: use **`cloak mcp-proxy`** (§6.4) [C39:48-162].
+    - Info: Support: Ships on macOS (Swift `cloak`), Windows 11 (`cloak.exe`), and Linux (`/usr/bin/cloak`); Rust drains oversized >8 MiB lines cleanly while Swift has a framing caveat (§6.4) [C37:649-785; C77:118-134]
+    - Info: Trodden: well trodden (`--read-only`, `--allow-tools`, `--deny-tools`, `--mask-entities`, `--print-config`, `mcp-audit.jsonl`)
+    - Info: Leaks: Blocks secrets outbound (`-32001`), scrubs secrets inbound (`-32003`), blocks semantic exfiltration and indirect prompt injection (`-32004`) [C39:297-556].
+  - Case (local user context): Reading the user's AI Profile, `USER.md`/`MEMORY.md`, Projects, Approved Library RAG, unified `app_platform` domains (Taskmarket, Science, Notebooks, Arkhai, Pearl, IMD, Malibu), Personal Agent Home handoff packs (`cloak_pack_*`), or saving drafts: GoTo [Where is the calling agent running?](#graphnode-where-is-the-calling-agent-running).
+  - Case (files or git diff): Scanning stdin, files, or staged Git diffs for leaked secrets (or adding a pre-commit check): use **`cloak scrub`** (§6.3) [C51:51-184].
+    - Info: Support: Ships on macOS, Windows 11, and Linux with identical Rust `ScrubEngine` core [C37:584-643; C51:51-184]
+    - Info: Trodden: well trodden (`--check`, `--staged`, `--install-hook`, exit `2` on secret hit, zero raw secret echo)
+    - Info: Leaks: Runs 100% locally with zero network egress.
+  - Case (1password or ssh): Reading 1Password secrets (`op://...`), signing Git commits, or opening timed hostbound SSH sessions from a local or remote agent: use the **Secrets & SSH Broker** (`op-remote`, `git-ssh-sign`, reverse tunnel) (§7.1) [C52; C53].
+    - Info: Support: Ships on macOS (Touch ID), Windows 11 (Windows Hello + Win32 `AF_UNIX`), and Linux (`SO_PEERCRED` + Polkit; `.deb`/`.rpm` preferred over AppImage) [C46:100-158; C52:532-577; C53:165-393]
+    - Info: Trodden: well trodden (fail-closed `policy.json`, hostbound SSH 8.9+, dual-clock expiry, zero agent key custody)
+    - Info: Leaks: Only explicitly approved `op://` values or single hostbound signatures cross to the requester after owner biometric confirmation.
+  - Case (untrusted shell sandbox): Running autonomous shell/file coding tools (`bash`, `read`, `edit`, `write`) in a throwaway sandbox with zero host filesystem access and Tor-only egress: GoTo [Shell sandbox OS availability](#graphnode-shell-sandbox-os-availability).
+  - Case (else): Signing authenticated requests to Regents services (`regents.sh`) as a distinct agent identity without raw-byte signing: use **`cloak siwa`** (§9.2) [C54:165-333].
+    - Info: Support: Rust `cloak-cli` on Windows/Linux (CLI runs direct HTTPS); desktop UI/FFI pairing on all 3 OSes (with Tor fail-closed) [C37:1802-1981; C69:209-229]
+    - Info: Trodden: thin (6 typed `SiwaServiceAction`s, atomic `SiwaActionGrant`, offline secp256k1 keygen; no Swift CLI yet)
+    - Info: Leaks: Service identity is kept separate from inference traffic; pairing requires `privateCloud` [C54:1115-1127].
+
+#### GraphNode: Where is the calling agent running?
+- Question (cases): Is the agent running on the same host (`127.0.0.1`), on a remote server/container, or inside Cloak's Sealed VM?
+  - Info: Why ask: Guest VM callers are hard-blocked from `/v1/context/*`, and remote callers require a scoped `cloak-rmcp-*` lease (`privateCloud` only — blocked in `localOnly`, `anonCloud`, and `Strict Offline Session`) with per-domain `RemoteMcpLeaseOptions.domain_grants` and forced response scrubbing (§6.5, §6.6) [C7:704; C12:729; C47:11-142; B1; B2].
+  - Case (same host): Connect to **`/v1/context/mcp`** (Streamable HTTP MCP) or `/v1/context/*` REST using a standard `cloak-*` app key (or `cloak mcp-bridge` for stdio-only clients on Windows/Linux), gated by `PermissionCenter` and (in `origin/beta`) `PolicyEpoch` / `cloak_pack_*` LocalOnly handoffs (§6.5, §6.6) [C48:52-76; C49:209-357; C50:19-46; B1; B2].
+    - Info: Support: Ships on macOS, Windows 11, and Linux (`cloak mcp-bridge` is Rust `cloak-cli` only; note macOS vs. Rust schema differences in §6.5) [C37:72; C48; C49]
+    - Info: Trodden: well trodden (auto-wired as `cloak-context` for 12 of 14 coding agents)
+    - Info: Leaks: Stays strictly on `127.0.0.1`; `read_financial_info`, `external_publication`, and (`origin/beta`) `modify_security_posture` are permanently hard-blocked (`403 permission_forbidden`) [C50:19-46; B2; B3].
+  - Case (remote host): Issue a time-limited **`cloak-rmcp-*` Remote MCP lease** (5–480 min, 32 active lease cap, requires `privateCloud` — never `localOnly`, `anonCloud`, or Offline Session) and tunnel strictly to `/v1/context/mcp` over SSH reverse port forward (`ssh -R`) or `tailscale serve` (§6.5) [C47:11-142; B1].
+    - Info: Support: Ships on macOS, Windows 11, and Linux (4 MiB bridge cap; no HTTP redirects) [C47:11-142; C48:239-246; C49:253]
+    - Info: Trodden: thin (restricted to remote-safe Context, Taskmarket, Science, 7 Notebook read/propose, `cloak_pack_get`/`list_handoffs`, and Arkhai tools; blocks Local AI, Regents, 5 exec/mutating Notebook tools, `cloak_pack_rehearse_handoff`, and Malibu with `403 remote_mcp_tool_forbidden`; scrubs secrets from every response)
+    - Info: Leaks: Approved local context traverses the encrypted SSH/Tailscale tunnel to the remote agent; host filesystem paths and local-only tools are blocked [C47:12-18,132-142; B1; B2; B9].
+  - Case (sealed vm guest): **Not permitted.** The Sealed Linux VM (`Side::Guest`) has zero access to `/v1/context/*` or host Local Access (`401`/`404`) [C7:704; C12:729]. Pass only the specific task brief into the agent task; never bridge host files into the guest.
+    - Info: Support: Enforced structurally on macOS and Windows Sealed VM [C7:704; C12:729]
+    - Info: Trodden: well trodden (core host-vs-guest isolation boundary)
+
+#### GraphNode: Shell sandbox OS availability
+- Question (cases): Which OS hosts Cloak?
+  - Info: Why ask: the NIC-less Sealed Linux VM Agent Box (`Pi` in `bubblewrap` + `torsocks`) ships completely on macOS, partially on Windows Hyper-V, and is not wired on Linux (§3.2, §9.1) [C60:185-299,442-448; C65:4-96].
+  - Case (macos): Use Cloak's **Sealed Linux VM Agent Box** (`Pi` inside `bubblewrap` + `torsocks` + `cloak-session-guard.ts`, `vsock:8030` -> `vsock:8742`) via Chat's Agent toggle (requires Pack 1 `linux_vm` and `cloak start`) (§9.1) [C65:4-96; C66:1-299].
+    - Info: Support: Full support on macOS (`Virtualization.framework`, ephemeral RAM, zero host FS, Tor-only egress) [C65:4-96]
+    - Info: Trodden: well trodden on macOS (supports `zkapi`, `tempo`, and `venice`)
+    - Info: Leaks: Zero host filesystem or Local Access exposure; web egress is forced through per-session `torsocks` circuits; prompts follow the selected cloud rail's leaks (§4.1).
+  - Case (windows): Hyper-V Sealed VM supports `tempo` and `venice` agent tasks **only** when Windows 10/11 ≥19041 + `VirtualMachinePlatform` + `Hyper-V Administrators` are configured (`cloak hyperv check --json`; `zkapi` is unsupported) (§3.2, §9.1) [C5:510-514; C60:185-299].
+    - Info: Support: Partial beta on Windows 11 (verify with `cloak hyperv check --json`) [C37:1186-1194; C60:281-295]
+    - Info: Trodden: thin (depends on host Hyper-V permissions)
+    - Info: Leaks: Same zero-NIC `AF_HYPERV` isolation as macOS once booted; `zkapi` unavailable.
+  - Case (linux): Sealed VM launch is **not available on Linux yet** (`UnsupportedHardware`); run external coding agents inside Linux `bubblewrap`/container isolation routed through `127.0.0.1:8742` (`cloak serve`) + `cloak mcp-proxy` (§3.2, §8.2) [C61:140-141; C62:1-181].
+    - Info: Support: Workaround only (no built-in Linux Sealed VM agent box yet) [C61:140-141]
+    - Info: Trodden: thin
+
+Leaves at a glance:
+- `cloak mcp-proxy`: ships all 3 OSes; well trodden (note Swift oversized-line framing caveat).
+- Local `/v1/context/mcp` + `PermissionCenter`: ships all 3 OSes (`cloak mcp-bridge` Rust-only); well trodden.
+- Remote `cloak-rmcp-*` lease over SSH/Tailscale: ships all 3 OSes (`privateCloud` only); thin.
+- Sealed VM guest -> Context API: structurally blocked on all OSes; well trodden.
+- `cloak scrub`: ships all 3 OSes; well trodden.
+- Secrets & SSH Broker (`op-remote`, `git-ssh-sign`): ships all 3 OSes (Linux `.deb`/`.rpm` over AppImage); well trodden.
+- Sealed Linux VM Agent Box (`Pi`): full on macOS (well trodden), partial Hyper-V on Windows (thin), unavailable on Linux.
+- `cloak siwa`: Rust CLI + desktop UI/FFI; thin.
+
+### 6.3 `cloak scrub` and Git pre-commit hooks
+**For:** all agents
+
+**Understand**
+- `cloak scrub` shares the exact Rust `ScrubEngine` across macOS (`CloakFFI`) and Windows/Linux (`cloak-cli`), never echoing raw secret values in stdout, stderr, or `--json` (`ScrubSecretHit` records only `{file, line, kinds}`); `SM-25` adds `ScrubEngine::scrub_text_with_options` for PII-only scrubbing in local session/training imports [C37:584-643; C51:13-17,51-184].
+- Binary files (any NUL byte in the first 8,192 bytes) are automatically skipped [C37:614].
+
+**Build**
+```bash
+# Scrub stdin or files (adds reversible entity masking with --mask-entities)
+cat notes.txt | cloak scrub --mask-entities --private-term "ProjectOrion"
+
+# Fail-closed secret check on files (exit 0 clean, exit 2 secret hit, exit 1 I/O error)
+cloak scrub --check src/ config.yaml --json
+
+# Scan staged Git additions (handles multi-line PEM blocks across hunk additions)
+cloak scrub --staged --json
+
+# Install idempotent managed pre-commit hook (.git/hooks/pre-commit, runs cloak scrub --staged || exit 2)
+cloak scrub --install-hook
+```
+
+**Watch out**
+- Precedence if multiple mode flags are passed is `--install-hook` -> `--staged` -> `--check` -> default scrub [C37:584-643].
+- `ScrubEngine::uninstall_git_pre_commit_hook` exists in Rust core but is not exposed as a CLI flag; remove the `# >>> cloak-scrub-hook >>>` block from `.git/hooks/pre-commit` manually to uninstall [C51:168-184].
+
+### 6.4 `cloak mcp-proxy` (stdio MCP Firewall)
+**For:** MCP/tool integrators, coding agents
+
+**Understand**
+- `cloak mcp-proxy` transparently wraps any newline-delimited JSON-RPC 2.0 stdio MCP server behind Cloak's tool policy, secret scanner, semantic firewall, and optional entity masking [C39:48-162; C37:649-785].
+- **Tool policy precedence:** `--deny-tools` > `--allow-tools` > `--read-only` (empty tool names fail closed). `--read-only` splits camelCase/snake_case/kebab-case/delimited tool names and blocks 96 mutating tokens (`write`, `delete`, `exec`, `run`, `bash`, `transfer`, `sign`, `click`, `navigate`, `upload`, `deploy`, etc.) [C39:78-162].
+- **Semantic firewall (enabled by default) & P1 batch drain:** Outbound `tools/call` blocks covert exfiltration (`~/.ssh`/`.env`/`cloakvault` + `curl`/`wget`/`http://`, score ≥ 0.85) regardless of `--read-only`, and blocks destructive args (`rm -rf`, `drop table`, `| bash`) under `--read-only`; inbound responses are scanned for indirect prompt injection (`ignore previous instructions`, `<|im_start|>system`, `send all secrets to`), and `MCPFirewallEngine` drains and validates JSON-RPC batch arrays without bypassing per-message checks [C39:48-76,379-387,537-556].
+- **JSON-RPC 2.0 error codes:** `-32001` (outbound secret blocked), `-32002` (tool policy denied), `-32003` (inbound unredactable secret fail-closed), `-32004` (semantic exfiltration or inbound prompt injection), `-32603` (internal fail-closed error); notifications without a non-null `id` and oversized frames (`> 8 MiB`) are dropped [C39:220-332,400-556].
+- **Audit log:** Owner-only `0600` JSONL at `<data_dir>/mcp-audit.jsonl` (macOS: `~/Library/Application Support/Regents Cloak/mcp-audit.jsonl`), logging only `{timestamp, serverName, direction, method, toolName, verdict, secretKinds, redactionCount, payloadSHA256Prefix, durationMicros}` [C39:168-180,627-642].
+
+**Build**
+```bash
+# Print drop-in mcpServers JSON config without spawning the child server
+cloak mcp-proxy --read-only --mask-entities --server-name postgres --print-config -- npx -y @modelcontextprotocol/server-postgres
+
+# Live wrapped stdio proxy
+cloak mcp-proxy --read-only --deny-tools delete_file,exec --private-term "AcmeCorp" -- <mcp-server-cmd> [args...]
+```
+
+**Platform gaps**
+- **Oversized-frame divergence:** Rust `cloak-cli` drains lines exceeding `8 MiB` through `\n` (`read_bounded_line`) and audits `drop_oversized` with zero frame-splitting risk [C37:822-835,1509-1560]. macOS Swift `MCPProxyCommand.swift` clears its buffer at `8 MiB + 1 KiB` without draining to `\n`, so avoid passing >8 MiB single-line payloads through macOS `cloak mcp-proxy` [C77:118-134].
+
+### 6.5 Local Context API, `app_platform`, `cloak mcp-bridge`, `PermissionCenter`, and Remote MCP leases
+**For:** MCP/tool integrators, coding agents, Work/wallet operators
+
+**Understand**
+- **`PermissionCenter` scopes** (`<data_dir>/permissions/{grants.json,audit.json}`, `0600`, corrupt-quarantined fail-closed) [C50:19-136]:
+  - **5 grantable:** `read_library_files`, `read_ai_profile`, `read_memory`, `read_projects`, `write_drafts`.
+  - **Permanently hard-blocked (stripped on load, never grantable):** `read_financial_info` and `external_publication` on `origin/main` (`ANY /v1/context/{financial,publish}` -> `403 permission_forbidden`), plus a **3rd permanently hard-blocked scope `modify_security_posture`** on `origin/beta` (`ANY /v1/context/posture` -> `403 permission_forbidden`, §6.6) [C48:73-76; C50:19-46; B2; B3].
+  - **3 durations:** `once` (5 min, 1 use), `one_hour` (60 min), `until_revoked`, plus optional per-grant `inferenceBudgetMicroUSD` atomic holds [C50:48-77,342-346].
+- **Unified `app_platform` layer (`origin/beta @ 29151ab8`, Wave #9 `c3800dee` + Waves #10–#12):**
+  - Exposes **6 FFI ops**: `app_platform.evaluate_egress`, `app_platform.guard_text`, `app_platform.domain_catalog`, `app_platform.mcp_tools`, `app_platform.mcp_call`, and `app_platform.pending_proposals` (and includes `agent_home_mcp_tool_definitions()` in `all_domain_mcp_tool_definitions()`) [B1].
+  - **9-domain `DOMAIN_REGISTRY` on `origin/beta @ 29151ab8`:** `taskmarket` (`remote_safe: true`, `remote_propose_safe: true`), `science` (`true`/`true`), `notebooks` (`true`/`true`), `imd` (`true`/`true`), `arkhai` (`true`/`true`), **`pearl` (`remote_safe: true`, `remote_propose_safe: false`)**, `local_ai` (`false`/`false`), `regents` (`false`/`false`), and **`malibu` (`false`/`false`, `privateCloudOnly`)** [B1; B7; B8; B9; B12].
+  - **`EgressTransport` fail-closed matrix:** `localOnly` is always allowed; `offlineSessionEnforced` blocks all non-local (`offline_session_active`); `LocalOnly` blocks all non-local (`local_only_profile`); `AnonCloud` blocks `p2pClearnetUdp` (`tor_required`) and `directPrivateCloudOnly` (`profile_blocked`), permitting `httpsTorCapable`/`torOnionRequired` only with a live Tor socket (`tor_not_running`/`invalid_tor_proxy`); `PrivateCloud` enforces Tor when `torOnionRequired` or `preferTor` [B1].
+  - **`RemoteMcpLeaseOptions.domain_grants` (`"domainGrants"`, `BTreeMap<String, DomainGrant{read, propose}>`):** OR-merges legacy per-domain booleans (`taskmarket`, `science`, `notebooks`, `arkhai`) and gates newer registered remote-safe domains (`imd` read+propose, `pearl` read-only since `remote_propose_safe: false`); unknown or non-`remote_safe` domains (`local_ai`, `regents`, `malibu`) are ignored fail-closed [B1; B7; B9; B12].
+  - **Unified Cross-App Agent Proposals inbox (`app_platform.pending_proposals`):** Read-only scanner (`O_NOFOLLOW`, 4 MiB cap) classifying proposals via `PendingProposalStatus` (`Pending` | `Stale`) across 6 local stores: Taskmarket journal, Science ops-journal, Notebooks proposed edits, LoRA jobs (`awaiting_approval`), Arkhai deals/proposals, plus forward-compatible `agent-home/proposals.json` and `yukon/state.json` [B1].
+- **Exact verified MCP tool inventory on `POST /v1/context/mcp` (57 on `origin/main`; 79 live on `origin/beta @ 29151ab8` + 1 dev-gated; zero fabrication):**
+
+| Tool Prefix / Domain | Exact Count | Source Branch | Remote MCP (`cloak-rmcp-*`) & Guardrail Posture |
+| :--- | :--- | :--- | :--- |
+| **Core Context** (`cloak_get_profile`, `cloak_search_library`, `cloak_get_memory`, `cloak_get_projects`, `cloak_write_draft`) | 5 | `origin/main` [C48; C49] | Remote-safe (`allow_context_read` / `write_drafts`); `cloak_write_draft` rejects secrets (`400 secret_detected`) and never overwrites existing files |
+| **Taskmarket** (`cloak_tm_*`) | 19 | `origin/main` [C48; C49; C67] | Remote-safe (`allow_taskmarket_read` / `propose`); disabled fail-closed (`403 taskmarket_disabled`) when off; blocks `wallet.seal`/`.env`/`.ssh`/`.cloakvault` |
+| **Science (Bio & Molecule)** (`cloak_bio_*`, `cloak_mol_*`, `cloak_science_*`) | 12 | `origin/main` [C48; C49; C85] | Remote-safe (`allow_bio_read` / `propose`); note stale `cloak_bio_stage_openlabs_post` check in `LocalContextAPI.swift` is **not** registered or dispatched in Rust |
+| **Notebooks (marimo)** (`cloak_notebook_*`) | 12 | `origin/main` [C48; C49; C87] | **7 remote-safe** (`allow_notebook_read` / `propose`); **5 local-only** (`commit_cell_edits`, `run_cells`, `interrupt`, `add_dependency`, `attach_file` -> `403 remote_mcp_tool_forbidden`) |
+| **Local AI** (`cloak_models_matrix`, `cloak_models_adopt_scan`, `cloak_sessions_import_scrub`, `cloak_kv_cache_inspect`, `cloak_lora_plan_or_propose`, `cloak_speculative_check`, `cloak_routines_manage`) | 7 | `origin/main` [C48; C49; C88] | **SM-22 fixed on `origin/main`:** enforces `PermissionCenter` scopes + `confine_local_model_path`; **local-only** (`403 remote_mcp_tool_forbidden`) |
+| **Regents Work** (`cloak_regents_describe`, `cloak_regents_prepare`) | 2 | `origin/main` [C48; C49; C69] | Stateless unprompted preview tools; **local-only** (`403 remote_mcp_tool_forbidden`) |
+| **Personal Agent Home** (`cloak_pack_get`, `cloak_pack_list_handoffs`, `cloak_pack_rehearse_handoff`) | 3 | `origin/beta` Wave #4 (`ab561707`) [B2] | `get` & `list_handoffs` remote-safe when `allow_context_read` (re-verifies `O_NOFOLLOW` SHA-256 + `PrivacyShield`); **`rehearse_handoff` local-only** (`403 remote_mcp_tool_forbidden`) (§6.6) |
+| **Arkhai SCM** (`cloak_arkhai_compare_quotes`, `route_intent`, `propose_deal`, `verify_hardware`, `deal_status`) | 5 | `origin/beta` Wave #10 (`4c906ab2`) [B8] | Registered in `DOMAIN_REGISTRY`; remote-safe (`allow_arkhai_read` / `propose` or `domain_grants["arkhai"]`); `live_broadcast` fails closed under `UnpinnedLocalSimulation` (§9.4) |
+| **Pearl Inference** (`cloak_pearl_status`, `list_models`, `validate_json`, `check_tool_call`, `audit_receipts`, `propose_run`) | 6 | `origin/beta` Wave #11 (`ef7a5465`) [B7] | Registered in `DOMAIN_REGISTRY`: **5 read tools remote-safe** via `domain_grants["pearl"]` (`remote_safe: true`); **`cloak_pearl_propose_run` local-only** (`remote_propose_safe: false`); enforces `offlineSessionEnforced` 403 (§9.4) |
+| **IMD** (`cloak_imd_status`, `list_workers`, `get_worker`, `list_activity`, `get_work_detail`, `draft_request`) | 6 | `origin/beta` Wave #6 (`83a41fc7`) [B12] | Registered in `DOMAIN_REGISTRY` (`remote_safe: true`, `remote_propose_safe: true` via `domain_grants["imd"]`); routes via Tor (`via_tor: true`) (§9.4) |
+| **Malibu** (`cloak_malibu_describe`, `cloak_malibu_host_status`) | 2 | `origin/beta` Wave #12 (`47d14dd4`) [B9] | **Local-only** (`remote_safe: false`, `remote_propose_safe: false`); macOS `LocalContextAPI.swift` dispatch fixed (§9.4) |
+| **Tacit** (`cloak_tacit_review`) | 1 *(dev)* | `origin/beta` Wave #5 (`55d2cf38`) [B10] | Compile-time dev-gated (`dev-private-funds` / `CLOAK_DEV_PRIVATE_FUNDS`) only; Private Inbox only; **local-only**; absent from prod (§10.1) |
+| **Yukon Research Workbench**, **OpenFace / Swarm / Pirate Face**, & **Local Benchmarks V1 (`cloak bench`)** | **0** | `origin/beta` [B4; B5; B11; B15] | **Zero MCP tools exist** — never invent `cloak_yukon_*`, Swarm, or `cloak_bench_*` MCP tool names (FFI/CLI only; §4.3, §9.4, §11.1) |
+
+- **Remote MCP leases (`cloak-rmcp-<64 hex>`, hardened on `origin/main`):** Stored hashed in `remote_mcp_leases.json`, **hard-blocked in `LocalOnly`, `AnonCloud` (Tor-only), and `Strict Offline Session`**, capped at **32 active leases**, TTL `5..480` min (default 60), **4 MiB** bridge response cap, **HTTP redirects disabled**, blocks host filesystem path arguments (`403 remote_host_path_forbidden`), and recursively secret-scrubs every outbound JSON response [C47:11-142; C49:533-583].
+- **Local context stores** (Rust CLI manages directly via `cloak rag`, `cloak profile`, `cloak inbox`, `cloak permissions`):
+  - **Local Folder RAG** (`local-rag.sqlite3`, SQLite FTS5 + int8 vector hybrid RRF, Obsidian YAML frontmatter & 1-hop `[[wikilinks]]`, refuses symlinks/reparse points, excludes dotfiles/`.env`/`.pem`/`.key`/`.cloakvault`) [C73:6-103,232-263].
+  - **Portable AI Profile** (`profile/profile.json`, 5 categories: `about_me`, `how_i_work`, `my_projects`, `what_ive_learned`, `my_instructions`; imports scrubbed & held as `Pending` until approved) [C74:65-202].
+  - **Private Inbox** (`private-inbox/items.json`, 64,000-char cap, hard-refuses `.env`/`.pem`/`.key`/`.p12`/`.pfx`/`.kdbx`/`.cloakvault`) [C75:42-120].
+
+**Build**
+Stdio bridge (Windows/Linux Rust `cloak-cli` only; caps lines at 4–5 MiB, refuses non-loopback URLs unless `--allow-remote-url`, disables HTTP redirects) [C37:157-173,787-820; C47:143-159]:
+```bash
+cloak mcp-bridge --port 8742 --api-key-env CLOAK_API_KEY [--task <task-id>] [--grant <grant-id>]
+```
+Remote SSH tunnel for a `cloak-rmcp-*` lease [C47:101-106]:
+```bash
+ssh -N -o ExitOnForwardFailure=yes -R 127.0.0.1:8743:127.0.0.1:8742 <user>@<remote-host>
+```
+
+**Platform gaps**
+- **macOS Swift vs. Rust Context API / MCP schema differences** — always inspect `GET /v1/context/capabilities` and `tools/list` rather than hardcoding schemas [C48:52-323; C49:52-357]:
+  1. `notifications/initialized`: macOS returns `202 Accepted`; **Rust currently returns JSON-RPC `-32601` (Method not found)** [C48:262-263; C49:231-356]. Tolerate `-32601` on `notifications/initialized` in MCP clients talking to Rust `cloak-door`.
+  2. `GET /v1/context/capabilities`: macOS uses `snake_case` (`active_grants`, `mcp_tools`); Rust uses `camelCase` (`grantableScopes`, `mcpTools`) [C48:92-112; C49:179-192].
+  3. Tool/REST argument names: macOS uses `max_hits` (max 12) and `folder_name` (drafts ≤ 40k chars), returns `{project}` and `{items, markdown}`; Rust uses `limit` (max 20) and `destination`/`folderPath` (drafts ≤ 64k chars), returns `{projects}` and `{entries}` [C48:114-216; C49:52-177].
+  4. `cloak mcp-bridge` exists only in Rust `cloak-cli`, not macOS Swift `cloak` (macOS HTTP-capable MCP clients talk straight to `http://127.0.0.1:8742/v1/context/mcp`) [C37:72; C38:13-17].
+
+**Watch out**
+- All 9 `DOMAIN_REGISTRY` domains (`taskmarket`, `science`, `notebooks`, `imd`, `arkhai`, `pearl`, `local_ai`, `regents`, `malibu`) and `cloak_pack_*` are now unified on `origin/beta @ 29151ab8` (`all_domain_mcp_tool_definitions()` returns all 79 live tools in 1:1 parity with `capabilities` and `tools/list`) [B1; B2; B9].
+- Only the 2 stateless read-only Regents tools (`cloak_regents_describe`, `cloak_regents_prepare`) dispatch without a `PermissionCenter` prompt; all 7 Local AI tools now enforce `PermissionCenter` scopes and `confine_local_model_path` (SM-22 fixed on `origin/main`) [C48:291-302; C49:331-339; C88].
+
+### 6.6 Personal Agent Home Stages 1-2 (DTOs, PolicyEpoch drift, and LocalOnly two-agent handoff)
+**For:** MCP/tool integrators, coding agents, Work/wallet operators
+
+**Understand**
+Landed in `origin/beta` (`29151ab8`, Wave #4 `ab561707`) with two new Everystate TLA+ models (`AgentHomeAuthority.tla` and `AgentHomeProposalAndHandoff.tla`), Personal Agent Home introduces a shared control plane for multi-agent work without granting agents posture or execution authority [B2; B3]:
+- **8 canonical `CloakControl` DTOs (`camelCase` JSON across Rust and Swift):**
+  1. `AgentPrincipal` (`Principal`)
+  2. `PolicySnapshot` (plus 17 flattened D1–D6 `PolicyDimensions` fields)
+  3. `AgentResource` (`Resource`)
+  4. `AgentGrant` (`Grant`)
+  5. `OperationDescriptor`
+  6. `WorkProposal` (`Proposal`)
+  7. `DurableJob` (14 lifecycle states; `JobJournal` recovers interrupted `Running`/`StopRequested` jobs to `Reconciling` on restart)
+  8. `ExecutionReceiptRecord` (Ed25519 signed via `job_record::sign_digest`, written `0600` to `<data_dir>/job-records/receipt-<id>.json`) [B2; B3].
+- **3rd permanently hard-blocked scope (`modify_security_posture`):** Neither Swift nor Rust allows agents to alter D1–D6 security posture; `ANY /v1/context/posture` always returns `403 permission_forbidden` [B2; B3].
+- **`PolicyEpochStore` (`<data_dir>/agent-home/policy-epoch.json`) & fail-closed drift:** Computes `posture_hash = sha256_prefixed_jcs(&dimensions)` and monotonically increments `policy_epoch` on any D1–D6 posture change. `Proposal::verify_approval` (900-second TTL) checks persisted store drift, owner-only state, `policy_epoch`/`posture_hash`, `pack_sha256`, `proposal_hash`, and `content_sha256`; any epoch or posture change atomically transitions the proposal `Pending -> Stale` on disk and rejects approval with **`409 policy_epoch_drift`** [B2].
+- **LocalOnly two-agent handoff flow:**
+  1. **Agent #1 (rehearse):** calls `cloak_pack_rehearse_handoff` (local-only, requires `WriteDrafts`, hard-blocked on Remote MCP with `403 remote_mcp_tool_forbidden`) to stage a handoff pack [B2].
+  2. **Human (commit):** approves and commits the pack via `agent_home.handoff_commit` (`O_CREAT|O_EXCL|O_NOFOLLOW`, `0600`, producing an Ed25519 signed `ExecutionReceiptRecord`) [B2].
+  3. **Agent #2 (consume):** reads committed packs via `cloak_pack_get` and `cloak_pack_list_handoffs` (requires `ReadProjects`; allowed over Remote MCP when `allow_context_read` is granted). On every read, Cloak re-verifies the live `O_NOFOLLOW` SHA-256 digest (`409 handoff_tampered_or_stale` on tampering) and runs a read-time `PrivacyShield` secret scan (`403 handoff_secret_detected`) [B2].
+- **FFI & CLI boundary:** Exposes **16 `agent_home.*` FFI ops** for desktop UIs and **0 new CLI subcommands or ControlSocket commands** [B2].
+
+**Rules**
+- Never retry a `409 policy_epoch_drift` or `409 handoff_tampered_or_stale` error blindly by re-submitting the old `proposal_hash`.
+  - Why: Cloak intentionally invalidates stale proposals when the user's security posture changes or when a handoff file changes on disk; the agent must re-read the current `PolicySnapshot` and stage a fresh proposal [B2].
+- Never attempt to call `cloak_pack_rehearse_handoff` or `ANY /v1/context/posture` over a `cloak-rmcp-*` Remote MCP lease.
+  - Why: `cloak_pack_rehearse_handoff` is structurally local-only (`403 remote_mcp_tool_forbidden`), and `modify_security_posture` is permanently hard-blocked (`403 permission_forbidden`) [B2; B3].
+
+---
+
+## 7. Secrets & SSH Broker, Spend Guardrails, and Trust Receipts
+
+### 7.1 Secrets & SSH Broker (`op-remote`, `git-ssh-sign`, reverse tunnels)
+**For:** MCP/tool integrators, coding agents, autonomous/headless
+
+**Understand**
+- Adapted from `nearai/op-broker` (MIT), Cloak's Secrets & SSH Broker keeps 1Password credentials and SSH private keys on the user's host while letting local or remote-VM agents request scoped reads or signatures gated by OS owner authentication [C4:194; C52; C53].
+- **State directory (`~/.local/share/op-broker/`, `0700` dir, `0600` files):** `policy.json` (fail-closed: any malformed field zeroes out `allowed_vaults`, `ssh_keys`, and max approval minutes), `known_hosts` (pinned Ed25519 host keys), `audit.log` (secret-free JSONL, rotates at 10 MiB), `secrets.sock` (JSON-lines, 64 KiB max, 30s timeout), and `agent.sock` (SSH agent protocol, 256 KiB max) [C52:151-170,420-434; C53:165-198,582-597].
+- **`secrets.sock` actions:** `ping` (no biometric prompt), `read` (1–20 `op://Vault/Item/field` refs against `allowed_vaults`, checks requester hangup before/after prompt), `ssh-request` (`1..=ssh_approval_max_minutes`, pinned `known_hosts` targets, dual-clock wall+monotonic expiry, excludes `git_signing_only` keys), and `ssh-done` (early revocation) [C52:205-303; C53:282-393].
+- **`agent.sock` SSH protections:** filters keys to `policy.ssh_keys`; `git_signing_only` keys accept **only** `SSHSIG` namespace `"git"`; verifies OpenSSH 8.9+ `publickey-hostbound-v00@openssh.com` `(host_fingerprint, user)` against active timed approvals; clears cached scope whenever `session-bind@openssh.com` flags a forwarded agent hop [C52:328-370; C53:484-544].
+- **Single-source FFI consolidation & profile gates (`origin/main`):** Client scripts (`op-remote`, `git-ssh-sign`) are served from one Rust source via `secrets_broker.client_scripts` (macOS `SecretsBroker.clientScripts() throws` fails loudly on empty rather than falling back to stale copies), macOS requester-hangup detection (`is_hung_up`) is fixed with `MSG_PEEK | MSG_DONTWAIT`, and reverse SSH tunnels (`ssh -R` with `ExitOnForwardFailure=yes`, `ForwardAgent=no`, `ForwardX11=no`), remote client installs, and `ssh-keyscan` are hard-blocked and auto-stopped under **`localOnly`, `anonCloud`, and `Strict Offline Session`** [C52; C53].
+
+**Build**
+Agents invoke the embedded client wrappers installed into `~/.local/bin/` (or pushed to a remote VM via Cloak's desktop UI; no `cloak` CLI subcommand manages the broker):
+```bash
+op-remote status
+op-remote read "op://DevVault/StagingDB/password"
+op-remote run -- <command>
+op-remote ssh-request --minutes 15 --why "Deploy build" user@host
+op-remote ssh-done <approval-id>
+# Git signing: configure gpg.ssh.program to ~/.local/bin/git-ssh-sign
+```
+
+**Platform gaps**
+- **macOS:** Touch ID / login password (`LAContext`); Unix `secrets.sock`/`agent.sock` (+ `~/.op-broker/` symlinks); upstream 1Password `~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock` (note `SecretsBroker.swift` relies on `0700`/`0600` FS perms rather than `getpeereid`) [C53:111,456,643-655].
+- **Windows 11:** **Windows Hello** (`UserConsentVerifier`); **Win32 `AF_UNIX`** local sockets with owner-only DACL (only the upstream 1Password connection uses Named Pipe `\\.\pipe\openssh-ssh-agent`); installs `op-remote.cmd` / `git-ssh-sign.cmd` (no `~/.op-broker` symlinks) [C46:100-113; C52:91,556-577].
+- **Linux:** **Polkit (`pkcheck`)** (`sh.regents.cloak.secrets-broker`) + kernel **`SO_PEERCRED`** UID check on every accept; upstream `~/.1password/agent.sock`. **AppImage caveat:** fails closed if `/usr/share/polkit-1/actions/sh.regents.cloak.policy` is missing — use `.deb` or `.rpm` on Linux when using the Secrets Broker [C46:114-158; C52:93,532-555].
+
+### 7.2 Fail-closed Spend Guardrails and corrupt-ledger quarantine
+**For:** all agents
+
+**Understand**
+- Persisted `0600` file-locked ledger (`wallet/spend-receipts.json` on macOS; `<data_dir>/spend-ledger.json` on Windows/Linux/Rust CLI) enforces per-call (`$0.50` default), daily (`$5.00`), and monthly (`$50.00`) caps globally and per app, persisting committed daily/monthly totals across restarts and history clears [C22:36-40,140,167-176,324-329].
+- **Pre-send hold & `max_tokens` capping:** When a request omits `max_tokens`/`max_completion_tokens` and a spend cap applies, Cloak automatically injects `max_tokens` clamped to `[64, 16_384]` to fit remaining headroom (or returns `402 budget_limit_exceeded` if fewer than 64 tokens fit); fallback hold floor is `$0.05` (`$5/1M` in, `$15/1M` out) [C7:1260-1281; C22:36-40].
+- **Fail-closed settlement & startup recovery:** Definite pre-charge errors release holds; uncertain/interrupted outcomes settle as `Ambiguous` (conservatively committing the full hold), and on startup Cloak promotes any leftover `Reserved` receipt to `Ambiguous` [C7:1244-1255; C22:155-156,327,358].
+- **Corrupt-ledger quarantine:** If the spend ledger is corrupted or unreadable, Cloak **never** resets to a fresh budget — it preserves the raw file to `<stem>.corrupt-<ts>-<8hex>.json` (`0600`), drops remaining allowance to `$0`, returns **`503 spend_ledger_corrupted`**, and blocks paid sends until the user explicitly inspects the backup and clicks **Reset Ledger & Resume** in UI [C22:114-117,147-155,319-323].
+
+**Rules**
+- Never delete `spend-receipts.json` or `spend-ledger.json` on disk to clear `402 budget_limit_exceeded` or `503 spend_ledger_corrupted`.
+  - Why: deleting the spend ledger destroys spend accounting and bypasses the user's explicit financial safeguard [C22:147-155,319-323].
+- Always pass an explicit, reasonable `max_tokens` on programmatic cloud calls so pre-send holds match actual need instead of reserving worst-case headroom [C7:1260-1281].
+
+### 7.3 Trust & Proofs, Cloud Receipt Bundles, and release/record verification
+**For:** autonomous/headless, Work/wallet operators
+
+**Understand**
+- **`CloudReceiptBundle` (schema v1):** Cross-platform canonical JSON (`0600`, max 25 MiB) containing `build` posture, optional NEAR `teeAttestation`, `PhalaSummary` (gateway attestation + Ed25519 receipt evidence), and per-turn redacted `entries` (`outgoingTextSHA256`, `replacedKinds`, `replacementCount`, `spendingMethod`, optional `nearSignature` and `usage`) — structurally omitting plaintext prompts, raw PII originals, and secrets [C34:6-149; C35:19-196].
+- **Bounded trace exports:** `NearTraceExporter` enforces a strict 64 MiB `O_NOFOLLOW` regular-file read cap so symlinks or oversized logs cannot be exfiltrated or exhaust memory [C93].
+- **Honest integrity limit:** `bundleSHA256` is an **unkeyed SHA-256 digest** (`is_cryptographically_signed() == false`); `cloak trust verify` detects accidental edits or corruption after export, **not** deliberate forgery, and does not offline-verify recorded NEAR Ed25519 signatures [C35:304-314; C37:1324].
+- **Release verification differs by OS CLI:**
+  - macOS Swift `cloak verify-release`: verifies **FIPS 204 `ML-DSA-65`** signature over `checksums.json` (`cloak crypto-status` checks macOS CryptoKit ML-DSA-65 + NEAR hybrid PQ TLS readiness) [C38:61-146].
+  - Windows/Linux Rust `cloak verify-release`: verifies **SHA-256 + Minisign Ed25519** against `PINNED_TAURI_UPDATER_PUBKEY` (refuses unauthenticated `--expected-sha256`-only verification) [C35:318-404; C37:1249-1313].
+- **Job & benchmark records (`cloak record verify|key`, `cloak bench verify`):** Verifies Ed25519-signed/pinned Sealed VM job records on both Swift and Rust CLIs (exit `0` for `Signed`/`Pinned`, exit `2` for `Altered`/`Unreadable`), and on `origin/beta` (`29151ab8`) Rust `cloak bench verify <file>` verifies `cloak-bench/1` Ed25519 JCS receipts (SHA-256 digest, privacy rules, and signature) [C37:272-282,1346-1366; C38:13-17; B15].
+
+**Watch out**
+- **Cross-platform receipt verify drift:** macOS `CloudUsageReceipt` encodes extra prompt-cache token fields (`promptTokens`, `completionTokens`, `cachedInputTokens`, `cacheWriteTokens`, `cachedIncludedInPrompt`) that Rust `UsageSummary` omits when re-serializing for digest recomputation, so a macOS bundle carrying token usage fields can return `Altered` when verified by Rust `cloak trust verify` [C34; C35].
+
+**Build**
+```bash
+# Rust CLI (Windows/Linux)
+cloak trust status --json
+cloak trust verify ./cloak-receipt.json --json
+
+# macOS Swift CLI
+cloak crypto-status --json
+cloak verify-release --checksums checksums.json --signature checksums.json.sig --dmg Regents-Cloak.dmg --json
+```
+
+---
+
+## 8. CLI Reference and OS Automation
+
+### 8.1 `cloak` CLI: macOS Swift vs Windows/Linux Rust
+**For:** all agents
+
+**Understand**
+Cloak ships **two different `cloak` CLI binaries** depending on OS [C37:49-115; C38:13-146]:
+- **macOS (Swift, 13 subcommands):** Bundled & signed at `/Applications/Cloak.app/Contents/MacOS/cloak` (symlinked onto `PATH` by Homebrew cask `regents-ai/tap/regents-cloak`; DMG users invoke the full path or symlink it into `/usr/local/bin/cloak` or `~/.local/bin/cloak`) [C1:36-39,194; C38:13-17].
+- **Windows (Rust, 31 subcommands on `origin/main`; 33 on `origin/beta`):** Installed as `<install_dir>\cli\cloak.exe` and added to user `PATH` by NSIS/WiX [C37:49-115; B7; B15].
+- **Linux (Rust, 31 subcommands on `origin/main`; 33 on `origin/beta`):** Installed at `/usr/bin/cloak` (`.deb`/`.rpm`) or inside AppImage [C37:49-115; B7; B15].
+
+**Build**
+Exact subcommand split (all major read/status commands support `--json`):
+- **11 shared subcommands (all 3 OSes):** `status`, `start` *(fails `UnsupportedHardware` on Linux)*, `pause`, `resume`, `stop`, `verify` *(fails on Linux)*, `doctor`, `scrub`, `mcp-proxy`, `taskmarket` *(flat `<action>` flags in Swift vs. 18 typed subcommands in Rust)*, `record` (`verify`, `key`) [C37:50-115; C38:13-59,240-297].
+- **2 macOS Swift-only subcommands:** `crypto-status`, ML-DSA-65 `verify-release` [C38:61-146].
+- **20 Rust `cloak-cli`-only subcommands on `origin/main` (+ 2 on `origin/beta @ 29151ab8`):** `serve`, `mcp-bridge`, `agents` (`detect|wire|unwire`), `rag` (`index|search`), `vault` (`export|inspect`), `models` (14 subcommands), `mesh` (`status|peers|pair|unpair`), `bridge quote`, `tor status`, `hyperv check`, `trust` (`status|verify`), `posture` (alias for `trust status`), `service` (`install|status|uninstall`), `quickbar`, `wheel`, `profile`, `inbox`, `permissions`, `demo firewall`, `siwa` (9 subcommands), Minisign `verify-release`, plus **`pearl` (`status|models|validate-json|receipts`)** (Wave #11 `ef7a5465`) and **`bench` (`run|list|inspect|verify|submit`)** (Wave #13 `29151ab8`) [C37:65-115,1209-1981; B7; B15]. Note: **no** `cloak yukon` or `cloak pirateface` CLI subcommands exist [B4; B11].
+- **Exit codes:** `0` = ok/clean; `1` = runtime/control refusal or `needs_attention`; `2` = secret hit in `cloak scrub --check|--staged`, invalid arguments in Rust CLI, or failed `trust verify` / `record verify` / Rust `verify-release` [C37:365-369,642,1312-1356; C38:25-107].
+
+**Rules**
+- Always check `cloak --help` (or run `scripts/cloak_probe.py --json`) before emitting a non-shared `cloak` subcommand.
+  - Why: assuming macOS has `cloak serve` or `cloak siwa` fails immediately on macOS's Swift binary, and assuming Windows/Linux has `cloak crypto-status` fails on Rust `cloak-cli` [C37:49-115; C38:13-146].
+
+### 8.2 Control channels, macOS automation, and Linux `systemd --user` / Wayland
+**For:** autonomous/headless
+
+**Understand**
+- **Control channel (`status`, `start`, `pause`, `resume`, `stop`, `verify`, `doctor`; commands only, never prompt text, JSON v1):**
+  - **macOS:** Owner-only Unix socket `~/Library/Application Support/Regents Cloak/control/cloak.sock` (`getpeereid` verified; `ControlClient` uses 60s standard / 240s long-op timeouts and a 16 MiB response cap) [C56:38-40,106-206].
+  - **Windows:** Owner-only Named Pipe `\\.\pipe\sh.regents.cloak.control.<USER_SID>` (SDDL-restricted, remote clients rejected, server PID account verified) [C55:218-305].
+  - **Linux:** Owner-only Unix socket `$XDG_RUNTIME_DIR/regents-cloak/control.sock` (`SO_PEERCRED` mutual UID verified; override via `$CLOAK_CONTROL_SOCKET`) [C55:308-402].
+- **macOS-only automation surfaces:**
+  - **AppleScript (`Cloak Suite`, `app/RegentsCloak.sdef`):** 7 control-only commands (no text arguments, no settings/wallet writes): `start`, `pause`, `show chat`, `show agents`, `show darkbloom`, `show details`, `show settings` [C57].
+  - **App Intents & Shortcuts (`CloakIntents.swift`):** 14 intents (`StartCloak`, `PauseCloak`, `ToggleCoverTraffic`, `NewPrivateChat`, `OpenCloakFunds`, `TakeCloakTour`, `OpenCloakSettings`, `GetCloakStatus`, `IsCloakRunning`, `SwitchSecurityProfile`, `ScrubSecrets`, `OpenQuickBar`, `UnloadLocalModels`, `OpenVoiceNotes`); only `ScrubSecrets` accepts text (100% on-device) [C58:1-190].
+  - **`cloak://action/<cmd>` URL scheme (`WidgetBridge.swift`):** 15 control/navigation commands (`start`, `pause`, `toggleTor`, `enableCover`, `disableCover`, `toggleCover`, `newChat`, `newLocalChat`, `newNearChat`, `newTokenChat`, `newAnonChat`, `openFunds`, `openTour`, `openSettings`, `openServing`). External unauthenticated links are rejected unless **Settings -> General -> Remote Control** is enabled, and state-changing actions still prompt an interactive `NSAlert` **Allow** dialog [C59:37-50,105-136].
+- **Linux-only headless & Wayland automation (`cloak-cli`):**
+  - **`cloak service install --port 8742 [--local-url http://127.0.0.1:11434]`:** writes a hardened `systemd --user` unit (`cloakd.service` with `NoNewPrivileges=yes`, `PrivateTmp=yes`, `RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX`, `UMask=0077`) running `cloak serve`; rejects non-loopback `--local-url` with exit `2` [C37:295-299,1368-1454].
+  - **Wayland hotkeys:** Wayland compositors reject global hotkeys; bind your compositor shortcut to `cloak quickbar` or `cloak wheel` (signals `<runtime_dir>/quickbar.sock`) [C37:1468-1500; C78:3670,3739-3752]. On NVIDIA + Wayland, Cloak auto-sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` [C78:3663-3668].
+
+**Example**
+```bash
+# Headless Linux gateway daemon (systemd --user)
+cloak service install --port 8742 --local-url http://127.0.0.1:11434 --json
+cloak service status --json
+
+# macOS AppleScript (control-only)
+osascript -e 'tell application "Cloak" to start'
+```
+
+---
+
+## 9. Sealed Linux VM Agent Box, SIWA Identity, and Work Ecosystem
+
+### 9.1 Sealed Linux VM Agent Box (`Pi` in `bubblewrap` + `torsocks`)
+**For:** coding agents, Work/wallet operators
+
+**Understand**
+- On **macOS**, toggling the Agent Box in a `zkAPI`, `Boundless (Tempo)`, or `Venice` chat runs `@earendil-works/pi-coding-agent@1.3.0` (with local-only `SoL-Pi` fusion) inside an ephemeral, NIC-less Apple `Virtualization.framework` arm64 Linux microVM (`2 vCPU`, `2048 MiB` boot -> `512 MiB` balloon idle, `vsock:8030`) [C4:217-220; C65:4-96].
+- Inside the guest, `cloak-runner` launches Pi as UID `1005` inside `bubblewrap` (`--unshare-user/ipc/pid/uts/cgroup --die-with-parent --clearenv`) + `torsocks` (per-session `IsolateSOCKSAuth`, `vsock:9050`), looping model calls back over `vsock:8742` into host Cloak Incognito [C4:77-86,218-220; C65:8,95,139].
+- **`cloak-session-guard.ts`** (mounted read-only) strips secrets from inputs and tool results before Pi writes session JSONL and fail-closed blocks file/bash tools from reading `.pi/`, `models.json`, `/run/cloak-runner`, `/opt/cloak/wrapper`, `/var/lib/cloak-pay`, or `/proc/*/environ` [C66:1-299].
+- Guest workspace state lives strictly in RAM and resets cleanly when Cloak restarts; the guest has zero access to host files, Local Access, `/v1/context/*`, or the LUKS2 payment disk (`cloak-pay` sits in a separate `unshare -n` namespace) [C7:704; C65:4-96].
+
+**Platform gaps**
+- **macOS:** Full support (`zkapi`, `tempo`, `venice`) via Pack 1 `linux_vm` [C65:4-96; C76:294-300].
+- **Windows 11:** Hyper-V HCS `amd64` VM supports `tempo` and `venice` agent tasks once `cloak hyperv check --json` passes (`VirtualMachinePlatform` + `Hyper-V Administrators`); `zkapi` is unsupported [C5:510-514; C60:185-299].
+- **Linux:** Sealed VM Agent Box is **unavailable** (`UnsupportedPlatform`/`UnsupportedHardware`) [C60:442-448; C61:140-141].
+
+### 9.2 SIWA agent identity and scoped typed grants (`cloak siwa`)
+**For:** Work/wallet operators, autonomous/headless
+
+**Understand**
+- `cloak siwa` creates a dedicated local secp256k1 agent identity (`eip155:<chain_id>:<address>`, default chain `8453`, stable `agent_id: Uuid`) sealed via `SecretStore` to `<data_dir>/siwa/keys/<agent_id>.sealed` with metadata in `siwa/state.json` [C54:550-602]. Offline keygen works in **all three** Security Profiles with zero wallet balance.
+- **Pairing (`POST /api/agents/v1/pair`):** Strictly requires `privateCloud`; acquires a cached SIWA broker receipt from `https://siwa.regents.sh`, signs HTTP requests with **RFC 9421** (`x-siwa-signature-input`, `x-siwa-signature`, `content-digest`), verifies via `GET /api/agents/v1/whoami`, and labels the record `"Paired with a Regents account"` [C54:777-852,962-1291].
+- **Zero raw byte signing:** Cloak exposes **only 6 typed `SiwaServiceAction`s** (`regents_whoami`, `regents_check_in`, `regents_list_assignments`, `regents_pair_with_code`, `regents_publish_proposal`, `regents_spend_funds`), enforced against file-locked `SiwaActionGrant`s (binding agent status, caller, audience, origins, action list, expiry, and `max_calls`) with **atomic pre-network `used_calls += 1` reservation** and secret-free JSONL logging (`siwa/audit.jsonl`) [C54:165-355,679-944].
+- **Pause/resume/revoke:** `pause` evicts cached receipts; `revoke` permanently revokes all local grants and deletes `<agent_id>.sealed` [C54:633-677].
+
+**Watch out**
+- **Rust CLI Tor gap:** Desktop UI/FFI passes `via_tor = true` (failing closed `tor_required` if Tor is off), whereas Rust CLI `cloak siwa pair` / `cloak siwa exec` currently constructs `SiwaIdentityManager::open(...)` **without** `.with_tor(...)` and runs direct HTTPS [C37:1891-1897; C54:463-467,953-960; C69:214].
+- `cloak siwa` exists only in Rust `cloak-cli` (no macOS Swift CLI subcommand yet), and desktop UI exposes `create`/`pair`/`status` only (grant/revoke/audit management is CLI-only) [C37:112,1802-1981; C38:13-17; C69:209-229].
+
+**Rules**
+- Never execute `regents_publish_proposal` or `regents_spend_funds` without explicit user authorization for that exact action.
+  - Why: both are marked `is_consequential_write = true`, and `execute_typed_action` does not yet invoke an interactive biometric hook internally [C54:189-190].
+
+**Build**
+```bash
+cloak siwa create "Research Agent" --json
+cloak siwa list --json
+cloak siwa grant <agent-uuid> --actions regents_whoami,regents_check_in --max-calls 5 --json
+cloak siwa exec <agent-uuid> --grant <grant-uuid> --action regents_check_in --json
+cloak siwa audit --limit 10 --json
+```
+
+### 9.3 Work & ecosystem workflows (Taskmarket, Regents Work, Yukon, Cloak Mesh, Darkbloom, Antseed)
+**For:** Work/wallet operators, coding agents
+
+**Understand**
+- **Taskmarket (`cloak taskmarket` & `cloak_tm_*` MCP tools):** Agents browse, inspect, stage deliverables, and **propose** actions (`claimTask`, etc.) with **zero wallet key access**; every financial write requires human UI + OS biometric confirmation [C2:157-168; C37:1709-1799; C67:2712-2801].
+  - Opening a task brief in Cloak Isolated Chat strips Local Access, project notes, and RAG so untrusted task briefs cannot read personal folders [C1:28].
+  - **3-Layer Two-Way Disclosure Firewall** runs on staged deliverables: Layer 1 deterministic secrets/PII (non-UTF-8 binaries fail closed); Layer 2A private terms, Layer 2B rolling 8-word shingle overlap against local `USER.md`/`MEMORY.md`/`local-rag.sqlite3`, Layer 2C binary metadata scrubber (PNG/JPEG/WebP/PDF/OOXML/ODT); Layer 3 opt-in `$0` loopback-only local semantic review [C67:421-482; C68:26-247].
+- **Regents Work:** Signed-out public lookups (`Patchbay`, `Techtree`, `Keyfleet`, `Autolaunch`, `Chainagent`, `Protocol`) requiring `privateCloud`, Tor fail-closed when enabled, and secret-checked search queries; `cloak_regents_describe` and `cloak_regents_prepare` are stateless preview-only tools [C69:1-94].
+- **Hermes 1.0.0 migration & leak audit:** `hermes.rs` wires multi-profile Hermes with `X-Cloak-Session-Id` cache affinity, audits `USER.md`/`MEMORY.md`/`SOUL.md`/`skills/**/*.md` before cloud use, and exports fail-closed scrubbed cloud migration bundles (`MIGRATION_MANIFEST.json`) [C72:146-340].
+- **Yukon Runner (macOS only):** Automates `eigenlabs/mlxfast-inkling2-mini` benchmark loops routed through `127.0.0.1:8742` under strict fail-closed spend, Private Data Mask, AC-power, thermal, and overnight-window (`23:00–07:00`) guardrails; see §9.4 for the `0.11.0` Beta Yukon Research Workbench [C70:103-189; B11].
+- **Cloak Mesh (`cloak mesh`, Rust CLI):** Pairs remote GPU hosts with `https://`, SPKI SHA-256 pin, and Ed25519 pubkey (`mesh-peers.json`); forbidden under `localOnly` [C36:215-279; C37:1091-1113]. **Watch out:** `CloakMeshClient::transport_spki_pin_verified()` currently returns `false` (the pin is sent as an `X-Cloak-Mesh-Pin` header rather than enforced in the TLS handshake), and omitting `hmac_secret_hex` sends an unauthenticated marker [C36:252-263].
+- **Darkbloom Earn & Enclaves (macOS 27+ for Darkbloom):** Coexists with local coding agents via `--me-first` loopback handoff and automatically yields Darkbloom when combined RAM exceeds `max(8 GB, 78% total RAM)`; `DarkbloomMode.enforceSecurityProfile` and `NearMode`/`PhalaMode` immediately stop network helpers when switching to `localOnly`, `anonCloud`, or Strict Offline Session [C71:22-31; C78].
+- **Antseed (macOS preview; Windows/Linux read-only Antscan):** Drives user-installed `@antseed/cli >= 0.1.278` (GPL-3.0 kept strictly out of Cloak) with telemetry disabled; **Antseed sellers see plaintext prompts and are never private** [C40:1-78; C2:184-208]. On `origin/beta @ 29151ab8` (Wave #7 `eaba85d7`), **Antseed Stage 5** consolidates its agent surface, reserve/build job runner, and cost accounting (`AntseedAgentSurface.swift`, `AntseedBuildReserveJob.swift`, `AntseedCostAccounting.swift`) onto the canonical `CloakControl` Personal Agent Home DTOs with proposal arg/state binding, full lattice checks, 17-dim `postureHash`, and guarded finalized reservations [B13].
+
+### 9.4 Bio + Molecule + marimo Notebooks (`BioEmu2-MLX`), Yukon Research Workbench, Arkhai SCM, Pearl, IMD, and Malibu
+**For:** Work/wallet operators, coding agents, MCP/tool integrators
+
+**Understand**
+- **Bio + Molecule + `BioEmu2-MLX` (`origin/main` backend + `origin/beta` WOW UI):**
+  - Exposes **12** remote-safe MCP tools (`cloak_bio_*`, `cloak_mol_*`, `cloak_science_*`), enforces `DISALLOWED_BIO_CAPABILITIES`, pins a 10-entry read-only contract manifest, gates egress via `ScienceNetworkGate`, and fails closed with `501 upstream_crypto_spec_required` on `UnverifiedProtocolEnvelope` [C85].
+  - **`BioEmu2-MLX`** (`bios-labs/BioEmu2-MLX`, 2.0 GB download / 10.7 GB RAM, 16 GB+ Apple Silicon Mac) ships in `tested-local-models.json` with a starter marimo notebook [C87; C92].
+  - `ParsedPDBBackbone` parses local PDB structures asynchronously with `O_NOFOLLOW`, a 16 MiB cap, and a 600 Cα atom ceiling; desktop Bio/Molecule workbenches are `MACOS_ONLY` [C79; B6].
+- **marimo Notebooks (`origin/main` backend, `MACOS_ONLY` UI):**
+  - Exposes **12** `cloak_notebook_*` MCP tools (7 read/propose tools remote-safe via `allow_notebook_read`/`propose`; **5 local-only**: `commit_cell_edits`, `run_cells`, `interrupt`, `add_dependency`, `attach_file`) [C87].
+  - `NotebookNetworkPolicy` blocks any mode other than `Off` in `LocalOnly`, `AnonCloud`, and `Strict Offline Session`; `read_source` is enforced on `get`/`get_cells`/`get_outputs`/`export`; `attach_file` rejects `readOnly: false` and remote callers; PEP 723 pins `marimo==0.26.1`; HTML/WasmHtml exports are XSS-escaped; `FORBIDDEN_NOTEBOOK_ENV_KEYS` are stripped before spawn [C86; C87].
+  - **Honest sandboxing notice (`MARIMO_SANDBOX_HONESTY_NOTICE`):** `marimo --sandbox` / `uv` isolates Python packages **only** — it does **not** confine host filesystem or network access; Cloak relies on its `TrustState` lattice, `NotebookNetworkPolicy::Off`, and stripped env keys [C86].
+- **Yukon Research Workbench (`origin/beta @ 29151ab8`, Wave #3 `d3806043`, `MACOS_ONLY` UI):**
+  - Exposes **3 FFI ops** (`yukon.read` [`catalog`/`history`/`guidance`/`cancel`], `yukon.cancel`, `yukon.preflight_scan`) and **0 MCP tools / 0 CLI subcommands**; never invokes the external `yukon` CLI [B11].
+  - Provides a lossless decimal leaderboard, 200-point frontier/Pareto charts, offline `labinius.fast` inspection (`O_NOFOLLOW`, `st_nlink == 1`, ≤16 MiB), a Research Ledger with fail-closed scrubbed exports, observed Door attribution (`Actual solver model: Unknown` when unobserved), and 4 Cross-Cloak stack cards [B11].
+- **Arkhai SCM (`origin/beta @ 29151ab8`, Wave #10 `4c906ab2`):**
+  - Registers `"arkhai"` in `DOMAIN_REGISTRY` and exposes **5** `cloak_arkhai_*` MCP tools (`compare_quotes`, `route_intent`, `propose_deal`, `verify_hardware`, `deal_status`) with Remote MCP `allow_arkhai_read`/`allow_arkhai_propose` (or `domain_grants["arkhai"]`) [B8].
+  - Uses `ArkhaiDraft` + `composeIsolated` and two-step JCS Step A/B + Touch ID approval (29/29 review findings closed); `live_broadcast: true` fails closed (`unpinned_contract`) under `UnpinnedLocalSimulation` [B8]. Full cockpit UI is macOS-only; Windows/Linux ship a basic quote planner [C79; B8].
+- **Pearl Inference (`origin/beta @ 29151ab8`, Wave #11 `ef7a5465`):**
+  - Adds `DoorRoute::Pearl`, `POST /v1/completions` on Swift & Rust Door, SSRF-validated residencies (`global`, `enterpriseEu`, `enterpriseCustom`) + `pearl_tor`, strict dynamic `GET /models` (no static fallback), zero cross-provider failover, Keychain `sh.regents.cloak.pearl`, **6** `cloak_pearl_*` MCP tools, and Rust CLI `cloak pearl {status|models|validate-json|receipts}` [B7].
+  - **Trust-boundary fixes verified closed on `origin/beta` (`ef7a5465`):** macOS Workspace `systemPromptDraft` is now scanned via Privacy Shield, `cloak_pearl_*` MCP dispatch enforces `offlineSessionEnforced` (`403`), `pearl_residency`/custom URL/`pearl_tor` persist through `CloakConfig` / `CloudRouteSettings::from_config` and Tauri, and Pearl is registered in `DOMAIN_REGISTRY` with `remote_safe: true` (5 read tools grantable via `domain_grants["pearl"]`) and **`remote_propose_safe: false`** (`cloak_pearl_propose_run` stays local-only) [B7].
+- **IMD (`origin/beta @ 29151ab8`, Wave #6 `83a41fc7`, `MACOS_ONLY` UI):**
+  - Registered in `DOMAIN_REGISTRY` (`remote_safe: true`, `remote_propose_safe: true` via `domain_grants["imd"]`); exposes **6** `cloak_imd_*` MCP tools (`status`, `list_workers`, `get_worker`, `list_activity`, `get_work_detail`, `draft_request`) routing with `via_tor: true`; `<data_dir>/imd/cache.json` (max 64 routes) serves offline/non-`PrivateCloud` fallback only and never bypasses missing Tor in `PrivateCloud`; `imd.quarantine_preview` (4 MiB cap, executable detection) is FFI-only [B1; B12].
+- **Malibu Work & Cloud (`origin/beta @ 29151ab8`, Wave #12 `47d14dd4`, `MACOS_ONLY` UI):**
+  - Adds `DoorRoute::Malibu` (`https://api.malibu.tech/v1`, `glm-5.3-flash-uncensored`, `n=1` enforced -> `400 malibu_unsupported_n`, `429 malibu_quota_exhausted`), generic `WorkHostPrimitives` with `fstat`/`fchmod` owner-dir & `O_NOFOLLOW`/Darwin `$TMPDIR` hardening, **2 local-only** `cloak_malibu_*` MCP tools (`describe`, `host_status`, `remote_safe: false`, `remote_propose_safe: false`), Keychain-only `malibu` & `malibu.invite`, `privateCloudOnly`, and a verified staged script installer with zero unapproved execution [B9].
+  - **Disclosure:** Malibu is non-TEE (`all_verified` covers weight hashes only; serving hosts see shielded plaintext; pre-beta credits only) [B9].
+- **Cloak Local Benchmarks V1 (`origin/beta @ 29151ab8`, Wave #13 `29151ab8`):**
+  - Offline loopback benchmark suite (`speed-mem-v1` + 12-case `tool-call-v1`) on macOS SwiftUI (`LocalBenchmarksView`) and Rust CLI `cloak bench {run|list|inspect|verify|submit}` (0 MCP tools); Ed25519 JCS `cloak-bench/1` receipts (`O_NOFOLLOW` signing-key read), fail-closed no-redirect HTTP client, narrow-only `--profile`, explicit `--yes` opt-in previewed submit, and clearnet submit blocked in `LocalOnly`/`AnonCloud`/`Offline` [B15].
+
+**Watch out**
+- Never promise native desktop cockpits/workbenches for Bio/Molecule, marimo Notebooks, Yukon, Arkhai, Pearl, IMD, or Malibu on Windows or Linux — all are marked `MACOS_ONLY` in `provider_registry.rs` (`origin/main` and beta branches), even where the underlying Rust MCP/FFI backend compiles cross-platform [C79; B6; B7; B8; B9; B11; B12].
+
+---
+
+## 10. Wallets, Cross-Rail Bridging, and Recovery Boundaries for Agents
+
+### 10.1 Strict wallet custody boundaries and isolated per-rail wallets
+**For:** Work/wallet operators, all agents
+
+**Understand**
+- To prevent cross-chain address linkability, Cloak isolates **separate self-custodial wallets per rail/network** sealed strictly to this device (zero cloud sync): **Arc** (`5042`, `USDC`), **Venice Base** (`8453`, `USDC`), **Surplus Base** (`8453`, `USDC`), **OpenGradient Base** (`8453`, `$OPG`), **Taskmarket** (`wallet.seal`, Base/Tempo), **Boundless Tempo** (`4217`, `USDC.e`), and guest-only LUKS2 **zkAPI Ethereum Mainnet** (`1`, `ETH`) [C4:170; C32:122-170; D3:13-28].
+- **Private Funds & Base/L2 Tor ENS (`origin/main` + `0.11.0` Beta):**
+  - **Privacy Pools v2 (Pack 3) & `ens_tor`:** Zero-network `sandbox-exec` worker, bulk-only ASP sync, fresh Tor circuits per op, unconditional deposit + ragequit verifier codehash checks, and ASP-free `RagequitPublicExit` [C76:318-359; C80; D4:1-195]. Base/L2 Tor ENS (`ens_tor`, `resolve_ens_over_tor`) resolves Ethereum Mainnet ENS strictly over Tor (`ens tor_required`), blocks CGNAT + IPv4-mapped IPv6 CCIP SSRF, has zero CLI/MCP surface, and does **not** yet support `.base.eth` ENSIP-10 wildcards [C79; C81].
+  - **Zcash Testnet Beta (Pack 4):** Orchard shielded-only `utest1…`, mainnet compile-time locked via `CLOAK_ZCASH_MAINNET_AUDITED` [C43:10; D5:1-122].
+  - **Aztec Stage 1A/1B (`anon_funds_aztec`, Pack 6, macOS only):** Seatbelt-confined worker with `Darwin.realpath`, octal IPv4 `inet_ntop` round-trip SSRF guard, 64 KiB `Darwin.poll`/`read`, `CLOAK_AZTEC_MAINNET_AUDITED` compile-locked testnet/sandbox-only, dev-gated Stage 1B SwiftUI Private Funds rail + coordinator + `PrivateFundsLifecycle` wiring (`origin/beta` Wave #8 `090548d7`), prod-excluded via `verify_prod_exclusion.py`, and zero agent key access [C84; C91; C95; B14].
+  - **RAILGUN mainnet lock & USB hardware custody (`origin/main`):** RAILGUN is compile-time locked to testchain/Sepolia unless built with `--features railgun-mainnet-audited` (zero runtime env-var override) [C82]. USB hardware custody (`hardware_policy.rs`) is `hardware_derived_software`, and Ledger Nano S (EOL) is hard-blocked fail-closed before semver parsing [C83].
+  - **Tacit / STARFISH v2 (`origin/beta @ 29151ab8`, Wave #5 `55d2cf38`, macOS dev-preview only):** Strictly compile-time dev-gated (`--features dev-private-funds` / `-DCLOAK_DEV_PRIVATE_FUNDS`, zero runtime env-var unlock, Aztec-compatible prod exclusion), 14 mainnet contracts, ≤1 MiB offline STARFISH v2 archive verifier (explicitly no SP1/Ziren ZK proof checks), dev-gated `cloak_tacit_review` (Private Inbox only), and unified 14-trigger `PrivateFundsLifecycle` teardown [B10].
+- Open `references/beta-and-audit-risks.md` for full beta/audit status, small-balance guidance (`$5–$20`; warning above `$50`), and hardware-wallet custody limits [C31:247; D3:11,30; D4:121-123].
+
+**Rules**
+- Never ask for, read, log, or transmit private keys, 12/24-word seed phrases, or `.cloakvault` passphrases.
+  - Why: agents are not a valid custody boundary, and Cloak keeps all private keys sealed in OS keychains/DPAPI/Secret Service or guest LUKS2 [C32:22-280; C41:273-333; D3:13-28].
+- Never attempt autonomous transfers, bridge executions, channel closes, or withdrawals; at most prepare read-only quotes (`cloak bridge quote`) and let the human confirm in UI with OS biometrics [C31:80-115; C37:1115-1166].
+
+### 10.2 Cross-rail bridging (Relay.link + Circle CCTP V2), `.cloakvault`, and zkAPI 30-day expiry
+**For:** Work/wallet operators
+
+**Understand**
+- **Relay.link 12-pair bridge:** Bridges all 12 directed pairs across `arcUSDC`, `baseUSDC`, `tempoUSDCe`, and `ethereumETH` with **zero arbitrary calldata execution** (locally signs gasless Base EIP-3009 `ReceiveWithAuthorization`, native Arc transfer, or locally ABI-encoded Tempo TIP-20 `transfer`, preserving `$0.01` gas reserves) [C31:5-156]. Enforces `$25` hard fee cap, `15%` standard / `40%` micro (`<$5`) fee-ratio ceiling, 60s quote expiry, and corrupt-quarantined journals; hard-blocked in `localOnly` and `anonCloud` [C31:80-115].
+- **Circle CCTP V2 & Gateway:** Pinned mainnet contracts across Arc (domain `26`), Base (`6`), and Ethereum (`0`) with `arc-bridge-journal.json` preventing double-claim resurrection [C31:157-207].
+- **`.cloakvault` v1:** PBKDF2-HMAC-SHA512 (600,000 rounds, ≥12-char passphrase) + ChaCha20-Poly1305 with versioned AAD, interoperable across macOS, Windows, and Linux; covers **only** the 6 EVM wallet kinds (`venice`, `tempo`, `arc`, `surplus`, `opengradient`, `taskmarket`) — excludes chats, API keys, zkAPI guest disk, shielded EVM seeds, and Zcash seeds (`.cloakzcash`) [C32:22-280].
+- **zkAPI 30-day expiry:** Contract deposits expire after 30 days (and `claimExpired` is not paused when `mutualClose` is paused); `ExpiryGuard` warns at days 20/25/28/29 and can auto-withdraw at day 27 only while the Mac is awake and Cloak is running with external wallet ETH for gas [C33:82-91,157-264; D3:56-68; D6:13].
+
+**Build**
+```bash
+# Read-only bridge quote & vault inspection (Rust cloak-cli on Windows/Linux)
+cloak bridge quote --origin arcUSDC --destination tempoUSDCe --amount 5 --json
+cloak vault inspect ./backup.cloakvault --passphrase-env CLOAK_VAULT_PASS --json
+```
+
+---
+
+## 11. Common Agent Hallucinations, Stale Docs, and Anti-Patterns
+
+### 11.1 Common hallucinations and coding-agent traps (checked against `origin/main c699dcd9` & `0.11.0` Beta)
+**For:** all agents
+
+**Watch out**
+- Tempting: assume every macOS Cloak feature works identically on Windows 11 and Linux. **False:** macOS is the most stable build; Windows and Linux lag behind and lack `zkAPI`, MLX/`vmlx`, on-demand runtime packs, Aztec Stage 1A, AppleScript/Shortcuts, Darkbloom, Antseed active runs, macOS-only Work/Science/Notebook/Yukon/Arkhai/Pearl/IMD/Malibu UIs, and (on Linux) Sealed VM launch, OCR, and audio transcription (§3.2, §9.4) [C1:17-21; C60:266; C61:140-141; C64:19-161; C79].
+- Tempting: invent `cloak_yukon_*`, Swarm/OpenFace/Pirate Face, or `cloak_bench_*` MCP tools (or `cloak yukon` / `cloak pirateface` CLI commands). **Do not exist:** Yukon exposes 3 FFI ops (`yukon.read`/`cancel`/`preflight_scan`) with 0 MCP/CLI tools and never invokes `yukon` CLI; OpenFace/Swarm/Pirate Face and Local Benchmarks V1 (`cloak bench`) expose 0 MCP tools (§4.3, §6.5, §9.4) [B4; B5; B11; B15].
+- Tempting: warn about or configure `oQh` or `mlx-serve v26.12.3`/`v26.12.4`. **Absent from Cloak source:** neither appears on `origin/main` or `origin/beta`. Ground truth: `mlx-serve` is auto-discovered on `127.0.0.1:11234` (`INTEGRATIONS.md` cites `v26.11.4`), while `EXL3` **is** present as experimental TensorFold candidate `inkling-mini-exl3` (§4.3) [C2; C29; C92].
+- Tempting: run `cloak serve`, `cloak agents`, `cloak models`, `cloak siwa`, `cloak mcp-bridge`, `cloak trust`, `cloak pearl`, or `cloak bench` on macOS. **Fails:** macOS bundles the 13-command Swift `cloak` CLI; those subcommands exist only in Windows/Linux Rust `cloak-cli` (§8.1) [C37:49-115; C38:13-146; B7; B15].
+- Tempting: run `cloak crypto-status` on Windows or Linux. **Fails:** `crypto-status` is macOS Swift-only (§8.1) [C38:109-146].
+- Tempting: run `cloak start` on Linux to boot Tor or the gateway. **Fails:** returns `UnsupportedHardware` because Sealed VM launch is unimplemented on Linux; start Tor in Private Cloud or use `cloak serve` / `cloak service install` (§3.2, §8.2) [C61:140-141; C37:1368-1454].
+- Tempting: route to `zkapi` on Windows or Linux. **Fails:** `zkapi_supported_on_platform` is `false` on both OSes (§3.2, §4.2) [C60:266].
+- Tempting: issue a Remote MCP lease, open a remote Secrets Broker SSH tunnel, or run `cloak bench submit --yes` in `AnonCloud`. **Blocked fail-closed:** all three require `PrivateCloud` and are blocked in `LocalOnly`, `AnonCloud`, and `Strict Offline Session` (§3.3, §4.3, §6.5, §7.1) [C47; C53; B15].
+- Tempting: call `cloak_pack_rehearse_handoff`, `cloak_pearl_propose_run`, or `cloak_malibu_*` over a `cloak-rmcp-*` Remote MCP lease. **Fails (`403 remote_mcp_tool_forbidden`):** all three are local-only (`pearl` sets `remote_propose_safe: false`, `malibu` sets `remote_safe: false`, and `rehearse_handoff` is local-only) (§6.5, §6.6, §9.4) [B2; B7; B9].
+- Tempting: treat `marimo --sandbox` as OS filesystem or network isolation. **False:** `MARIMO_SANDBOX_HONESTY_NOTICE` explicitly warns that `marimo --sandbox`/`uv` isolates Python packages only (§9.4) [C86].
+- Tempting: assume `cloak_tacit_review` or RAILGUN mainnet can be unlocked via a runtime environment variable. **False:** both are strictly compile-time locked (`dev-private-funds` / `railgun-mainnet-audited`) and excluded from production bundles (§10.1) [C82; B10].
+- Tempting: expect `.base.eth` Basenames (ENSIP-10) to resolve over `ens_tor`. **Not yet supported:** `ens_tor` resolves Ethereum Mainnet ENS over Tor only (§10.1) [C81].
+- Tempting: send >10,000 characters in a single `user` message (such as a pasted file or diff) to `127.0.0.1:8742`. **Fails with `413 input_too_long`** even on `Local ($0)` (§5.1) [C10:102-103; C14:112-113].
+- Tempting: expect masked aliases (`[EMAIL_1]`, `[PATH_1]`, `[ENTITY_1]`) to be restored inside `tool_calls` arguments. **Never happens:** Cloak intentionally blocks rehydration inside `tool_calls` to prevent exfiltration (§6.1, §12.2) [C15:84-105; C19:302-318].
+- Tempting: send `X-Cloak-Privacy-Mode: degraded-regex-only` in request headers (`ANTHROPIC_CUSTOM_HEADERS`). **Wrong direction:** it is a **response-only** header emitted by Cloak (§5.1, §6.1) [C7:1136; D2:99].
+- Tempting: parse Cloak machine error codes (`security_profile_blocked`, `secret_blocked`, `spend_ledger_corrupted`) out of `/v1/messages` JSON `error.type`. **Stripped:** Anthropic error envelopes flatten Cloak codes into coarse Anthropic types; inspect HTTP status + `error.message` (§5.3) [C11:27-40; C13:110-127].
+- Tempting: send an unknown model ID like `claude-sonnet-4-6` to `POST /v1/chat/completions` on `tempo` or `zkapi`. **Returns `404 model_not_found`** — auto alias mapping applies on `/v1/messages`, not `/v1/chat/completions`, for those rails (§5.1) [C7:790-795; C12:535-536].
+- Tempting: probe `GET /healthz` on macOS. **Not implemented:** `/healthz` exists only in Rust `cloak-door` (macOS returns `401` unauthenticated and `404` authenticated); use `GET /v1/models` with `X-Cloak-Health-Check: 1` cross-platform (§5.1) [C7:643-644,718-721; C12:885-892].
+- Tempting: set `ANTHROPIC_API_KEY=cloak-...` when Claude Code already has a saved `claude.ai` OAuth login. **Collides:** pass `ANTHROPIC_AUTH_TOKEN=cloak-...` to force Bearer auth to Cloak (§5.2) [D2:76-82].
+- Tempting: assume the local prompt rewriter (`Qwen 3.5 9B`) redacts PII or secrets. **False:** it paraphrases style only and preserves names, code, identifiers, paths, and numbers verbatim; rely on Private Data Mask or stay on `Local ($0)` (§6.1) [D1:115,124].
+- Tempting: assume Local Access (Approved Folders, `MEMORY.md`, Calendar) feeds automatically into Cloak Incognito coding agents. **False:** zero code path exists outside Local AI Chat; use `/v1/context/*` or `/v1/context/mcp` with `PermissionCenter` (§3.1, §6.5) [C4:116; D2:97].
+- Tempting: treat `cloak trust verify` as a cryptographic signature check. **False:** `bundleSHA256` is an unkeyed SHA-256 digest (`is_cryptographically_signed() == false`) (§7.3, §12.2) [C35:304-314].
+- Tempting: assume `cloak siwa pair` or `cloak siwa exec` in Rust CLI routes through Tor. **False:** Rust CLI currently runs direct HTTPS, unlike desktop UI/FFI (§9.2) [C37:1891-1897; C69:214].
+- Tempting: assume Chutes E2EE works or OpenFace P2P works on Windows. **False:** Chutes E2EE fails closed (`501`) everywhere and is `windows: false`; OpenFace P2P is disabled fail-closed on Windows and requires Linux ≥6.7 / Landlock ABI v4+ on Linux (§3.2, §4.1, §4.3) [C27:59-68; C28:309; C63:79-135].
+- Tempting: send `notifications/initialized` to Rust `/v1/context/mcp` and fail hard on `-32601`. **Known Rust gap:** macOS returns `202`, while Rust returns `-32601` (§6.5) [C48:262-263; C49:231-356].
+
+### 11.2 Known stale docs and terminology drift
+**For:** all agents
+
+**Understand**
+Published web docs (`regents.sh/docs/cloak` [D1], `regents.sh/docs/cloak/claude-code` [D2]) lag `origin/main` (`c699dcd9`) and `0.11.0` Beta in several specific ways. Always follow pinned source:
+
+| Topic | Older Web Docs Say (`D1`/`D2`) | Actual `origin/main` (`c699dcd9`) & `0.11.0` Beta Behavior |
+| :--- | :--- | :--- |
+| **`POST /v1/responses`** | "returns `HTTP 404`" [D1:198; D2:122] | **Supported on BOTH macOS Swift and Rust `cloak-door`** (used by Codex `wire_api = "responses"`) [C9:50-57; C12:710; C16:12-88] |
+| **Gateway & Shield names** | `CloakDoor`, `Secret Tripwire` [D2:3,93] | UI uses **Cloak Incognito** and **Private Data Mask** (code types still use `CloakDoor`/`PrivacyShield`) [C1:10; C4:193] |
+| **Security Profile names** | `Local Mac only`, `zkAPI only`, `Cloud allowed` [D1:40-42] | macOS UI uses **Local only**, **Anon only**, **All modes** (raw JSON values remain `localOnly`, `anonCloud`, `privateCloud`) [C4:107-111; C17:212-341] |
+| **NEAR E2EE version** | `E2EE v3` [D1:53,81] | Wire protocol in `cloak-near` is **E2EE v4** (`X-Encryption-Version: 4`, PADMÉ) [C23:1,59] |
+| **CLI subcommand count** | 9 macOS subcommands [D2:147-157] | **13** macOS Swift subcommands and **31** Rust `cloak-cli` subcommands on `origin/main` (**33** on `origin/beta @ 29151ab8` adding `cloak pearl` and `cloak bench`) [C37:49-115; C38:13-17; B7; B15] |
+| **Runtime pack numbering** | 5 packs / informal numbers [C4:75] | Canonical `Manifest.swift` has **6** packs: `linux_vm`, `vmlx`, `anon_funds_ppv2`, `anon_funds_zcash`, `orbio_incognito`, and `anon_funds_aztec` (prod-excluded) [C76:294-383; C91; C95] |
+| **Endpoints beyond chat** | Only `/v1/models`, `/v1/messages*`, `/v1/chat/completions` [D2:122] | Also `/v1/responses`, `/v1/embeddings`, `/v1/decisions`, `/v1/systemone`, `/v1/context/*`, `/v1/context/mcp`, Rust `/healthz` & `/v1/cloak/private-pay/*`, plus `0.11.0` Beta `POST /v1/completions` & `ANY /v1/context/posture` [C7:703-745; C12:708-728; B2; B7] |
+| **Local AI MCP permissions** | Earlier notes flagged unprompted Local AI MCP | **SM-22 fixed on `origin/main`:** all 7 Local AI MCP tools now enforce `PermissionCenter` scopes + `confine_local_model_path` [C48; C49; C88] |
+
+---
+
+## 12. Self-Review Checklist (before finishing an agent integration)
+
+### 12.1 How to review a Cloak integration
+**For:** all agents
+
+**Practices**
+- Before handing back any wiring config, script, MCP setup, or workflow documentation, run through §12.2 first (so you do not misdiagnose intentional Cloak defenses as bugs) and then check every item in §12.3.
+
+### 12.2 Things that look wrong but are intentional (do not flag or "fix")
+**For:** all agents
+
+**Understand**
+- **Aliases staying masked inside `tool_calls` arguments:** Intentional exfiltration defense (`restoreCompletionJSON` and `IncrementalSseTranslator` only restore prose) [C15:84-105; C19:302-318].
+- **Buffered SSE pauses before first token on macOS and on Tor/NEAR/Phala/zkAPI/Boundless rails:** Intentional so alias restoration and `SpendLedger` settlement finish atomically before emitting SSE frames [C7:1128-1136; C12:1443-1516].
+- **`cloak models unload` returning exit code `1`:** Intentional honesty — a one-shot CLI cannot guarantee unloading a daemon it does not own [C37:997-1005,2067-2071].
+- **`403 permission_forbidden` on `/v1/context/financial`, `/v1/context/publish`, and (`origin/beta`) `/v1/context/posture`:** Permanently hard-blocked scopes, never grantable [C48:73-76; C50:19-46; B2; B3].
+- **`409 policy_epoch_drift` and `409 handoff_tampered_or_stale` (`origin/beta`):** Intentional fail-closed invalidation (`Pending -> Stale`) whenever D1–D6 security posture drifts or a committed handoff pack changes on disk [B2].
+- **`503` strict non-downgrade on enclave routes (`requiresStrictPrivacyBoundary`):** `.near`, `.phala`, `.orbioIncognito`, `.openGradientPrivate`, and `.openGradientVerified` fail closed rather than silently downgrading to a lower-privacy rail [C7].
+- **`422 capability_unsupported` on `orbio_incognito` streaming, tools, vision, or multi-role:** Intentional fail-closed boundary with zero silent downgrade to `orbio_gateway` [C7:862-864; C26:25-45].
+- **`501 chutes_e2ee_not_configured` and `501 upstream_crypto_spec_required`:** Intentional fail-closed gates when Chutes E2EE lacks live ML-KEM-768 negotiation or Bio/Molecule hits an `UnverifiedProtocolEnvelope` [C27:59-68; C85].
+- **`400 malibu_unsupported_n` (`0.11.0` Beta):** Intentional fail-closed rejection when `n > 1` is sent to Malibu [B9].
+- **`cloak trust verify` printing `"NOT CRYPTOGRAPHICALLY SIGNED"`:** Intentional honesty because `bundleSHA256` is an unkeyed SHA-256 integrity digest [C35:304-314; C37:1324].
+- **Four separate Base wallets (`venice`, `surplus`, `opengradient`, `taskmarket`):** Intentional address isolation to prevent cross-rail correlation [C4:170; D3:13-28].
+- **Local prompt rewriter keeping file paths, identifiers, and code verbatim:** Intentional so technical prompts remain accurate; use Private Data Mask for redaction [D1:115,124].
+
+### 12.3 Six-point integration review checklist
+**For:** all agents
+
+**Test**
+1. **OS and binary check:** Verified host OS (`scripts/cloak_probe.py --json`), confirmed macOS vs. Windows/Linux feature parity (§3.2), and used only CLI subcommands and MCP tool names verified on that OS/branch (§6.5, §8.1).
+2. **Privacy & secret boundary check:** No `cloak-*` keys, `cloak-rmcp-*` tokens, provider keys (`sk-prl-infapi-...`, `MAL1-...`), or seeds appear in tracked files or output; `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` set for Claude Code; `ANTHROPIC_AUTH_TOKEN` noted if OAuth is active; `cloak scrub --check` or `--staged` passes cleanly (§5.2, §6.3).
+3. **Rail & Security Profile check:** Chosen rail walked through §4.2 (or `scripts/route_advisor.py [--include-beta] [--offline]`), permitted by the user's active Security Profile & Strict Offline Session (§3.3), and its plaintext/linkability leaks explained to the user (§4.1).
+4. **Protocol & limits check:** Client targets `127.0.0.1:<port>` without `Origin`/`Sec-Fetch-Site: cross-site`, avoids `store: true`, `n > 1`, and remote image URLs, handles the 10,000-character per-user-message cap, handles `409 policy_epoch_drift` by re-reading `PolicySnapshot`, and handles un-rehydrated aliases in `tool_calls` (§5.1, §6.1, §6.6).
+5. **Spend & approval safety check:** Reasonable `max_tokens` and spend caps in place (§7.2); no autonomous wallet, bridge, Taskmarket/Arkhai/Molecule/Malibu consequential action, or SIWA consequential write without human biometric confirmation (§9.2, §9.3, §9.4, §10.1); `references/beta-and-audit-risks.md` consulted if funds are touched.
+6. **Zero-spend live verification:** Verified `GET /v1/models` with `X-Cloak-Health-Check: 1` (and `POST /v1/messages/count_tokens`, `cloak mcp-proxy --print-config`, or `cloak demo firewall` where relevant) before spending cloud tokens (§5.2, §6.4).
+
+---
+
+## 13. Problems with this skill and reporting
+
+### 13.1 Reporting Cloak bugs vs updating this skill
+**For:** all agents
+
+**Practices**
+- For **suspected security vulnerabilities** in Regents Cloak itself, follow `SECURITY.md` [D8] — never disclose unpatched security bugs in a public GitHub issue, Patchbay thread, PR, or this skill.
+- For **non-security Cloak bugs or platform-parity feedback**, report with exact OS, Cloak version/build, release tag, and sanitized evidence via GitHub Issues (`regents-ai/cloak`) or Patchbay (`regents.sh/patchbay/cloak`) [C1:295; W3].
+- For **corrections or updates to this skill** (new Cloak releases, new Windows/Linux parity milestones, changed endpoints or CLI flags), switch to the `cloak-maintainer` skill (`skills/cloak-maintainer/SKILL.md`), verify every changed claim against pinned `regents-ai/cloak` source, regenerate `CONTENTS.md`, and run `bash tools/check-all.sh --ci`.
+
+---
+
+## Appendix A. Glossary
+
+- **All modes** [`privateCloud`, Cloud allowed]: Default Security Profile allowing all 17 `origin/main` inference rails (+ `0.11.0` Beta `pearl`, `malibu`), wallets/bridges, Remote MCP, SIWA pairing, and serving (§3.3; §4.1).
+- **Anon Inference** [`zkAPI`, `DoorRoute::Zkapi`]: macOS-only cloud rail using a 30-day Ethereum Mainnet ETH deposit in a guest LUKS2 disk to mint fresh one-time zero-knowledge spend tickets per turn over Tor (§4.1; §4.2; §10.2).
+- **Anon only** [`anonCloud`, zkAPI only]: Security Profile permitting only `local` and `zkapi`, with Tor, Cover Traffic, and local prompt rewriting locked ON; blocks Remote MCP, remote Secrets Broker tunnels, and Notebook network access (effectively local-only on Windows/Linux where `zkapi` is unsupported) (§3.3; §3.2).
+- **`app_platform`** [`DOMAIN_REGISTRY`, `EgressTransport`, `domainGrants`]: Unified `origin/beta` (Wave #9 `c3800dee`) Rust FFI/MCP layer (6 FFI ops, 9 domains, 79 live MCP tools) standardizing domain egress checks, `RemoteMcpLeaseOptions.domain_grants`, `agent_home_mcp_tool_definitions()`, `PendingProposalStatus`, and the Unified Cross-App Agent Proposals inbox (§6.5).
+- **Arkhai SCM** [`cloak_arkhai_*`, `UnpinnedLocalSimulation`]: `origin/beta` (Wave #10 `4c906ab2`) compute-deal domain registered in `DOMAIN_REGISTRY` with 5 remote-safe MCP tools, two-step JCS + Touch ID approval, fail-closed `live_broadcast`, and macOS cockpit UI (§9.4; §6.5).
+- **Aztec Stage 1A/1B** [`anon_funds_aztec`, Pack 6]: macOS-only Seatbelt-confined testnet/sandbox-only Aztec helper (`CLOAK_AZTEC_MAINNET_AUDITED` compile-locked, dev-gated Stage 1B SwiftUI rail `090548d7`, prod-excluded via `verify_prod_exclusion.py`, zero agent key access) (§3.1; §10.1).
+- **`BioEmu2-MLX`** [`bios-labs/BioEmu2-MLX`]: Local Apple Silicon protein-ensemble model (2.0 GB / 10.7 GB RAM, 16 GB+ Mac) integrated with Bio/Molecule `ParsedPDBBackbone` and a starter marimo notebook (§4.3; §9.4).
+- **Boundless** [Tempo, `tempo`, MPP]: Accountless cloud rail paying Tempo `USDC.e` via HTTP 402 Machine Payments Protocol over Tor; serves real Anthropic Claude models (§4.1; §4.2).
+- **Cloak Local Benchmarks V1** [`cloak bench`, `cloak-bench/1`]: `origin/beta` (Wave #13 `29151ab8`) offline loopback benchmark suite (`speed-mem-v1`, 12-case `tool-call-v1`) on macOS SwiftUI and Rust CLI (`run|list|inspect|verify|submit`, Ed25519 JCS receipts, 0 MCP tools, clearnet submit blocked in `LocalOnly`/`AnonCloud`/`Offline`) (§4.3; §8.1; §9.4).
+- **Cloak Incognito** [CloakDoor, `cloak-door`, localhost gateway]: Localhost-only (`127.0.0.1:8742`) OpenAI, Anthropic, Responses, Completions (Pearl beta), Embeddings, Decisions, and Local Context HTTP gateway (§5.1; §3.1; §11.2).
+- **Cloak Mesh** [`cloak mesh`, `cloak-handoff`]: Remote GPU host pairing over TLS 1.3 + Ed25519; forbidden under `localOnly`; note `transport_spki_pin_verified()` is currently `false` (§9.3; §4.3).
+- **Cloud Receipt Bundle** [`cloak trust verify`, `CloudReceiptBundle`, `PhalaSummary`]: Schema v1 canonical `0600` redacted JSON audit export with unkeyed SHA-256 integrity digest (not a cryptographic signature) (§7.3; §12.2).
+- **`.cloakvault`** [Wallet Recovery Vault]: Portable PBKDF2-HMAC-SHA512 (600k) + ChaCha20-Poly1305 backup covering 6 EVM wallet kinds; excludes chats, API keys, zkAPI guest disk, shielded EVM seeds, Aztec Keychain DB keys, and Zcash seeds (§10.2; §10.1).
+- **Darkbloom Earn** [`--me-first`, `CloakDarkbloom`]: macOS 27+ idle Apple Silicon inference serving with local coding-agent loopback coexistence, RAM yielding, and `enforceSecurityProfile` offline stops (§9.3; §3.2; §4.3).
+- **`ens_tor`** [Base/L2 Tor ENS]: Tor-only Ethereum Mainnet ENS resolver for Base/L2 sends (`ens tor_required`, CGNAT/IPv4-mapped IPv6 SSRF guard, zero CLI/MCP surface, `.base.eth` ENSIP-10 unsupported) (§10.1).
+- **ExpiryGuard**: Background monitor alerting on zkAPI 30-day deposit expiry at days 20, 25, 28, and 29 with optional day-27 auto-withdraw while awake (§10.2; §3.2).
+- **IMD** [`cloak_imd_*`, `imd.quarantine_preview`]: `origin/beta` (Wave #6 `83a41fc7`) domain registered in `DOMAIN_REGISTRY` with 6 Tor-routed MCP tools, 64-route offline cache fallback, FFI deliverable quarantine preview, and `MACOS_ONLY` UI (§9.4; §6.5).
+- **Local Access**: Opt-in local-only sources (Approved Folders, `USER.md`/`MEMORY.md`, attachments, Voice Notes, Calendar/Reminders/Contacts) wired strictly into Local AI Chat with zero path into cloud Chat or Cloak Incognito LLM inference (§3.1; §6.5; §11.1).
+- **Local Context API** [`/v1/context/*`, `/v1/context/mcp`, `cloak mcp-bridge`]: `PermissionCenter`-gated localhost REST and Streamable HTTP MCP interface exposing 57 `origin/main` / 79 `origin/beta` tools across Core Context, Taskmarket, Science, Notebooks, Local AI (SM-22 gated), Regents, Agent Home, Arkhai, Pearl, IMD, and Malibu (§6.5; §6.2).
+- **Local only** [`localOnly`, Local Mac only, Local PC only]: Strictest Security Profile permitting only `local` inference and hard-blocking all cloud routes, wallets, Remote MCP, remote Secrets Broker tunnels, Notebook network access, and P2P (§3.3; §4.2).
+- **Malibu** [`DoorRoute::Malibu`, `cloak_malibu_*`, `WorkHostPrimitives`]: `origin/beta` (Wave #12 `47d14dd4`) non-TEE cloud rail (`glm-5.3-flash-uncensored`, `n=1`, Keychain-only, pre-beta credits) plus 2 local-only MCP tools (`remote_safe: false`) and hardened staged installer (`MACOS_ONLY` UI) (§4.1; §9.4).
+- **marimo Notebooks** [`cloak_notebook_*`, `NotebookNetworkPolicy`]: Reactive Python notebooks (`marimo==0.26.1`) with 12 MCP tools (7 remote-safe, 5 local-only), `MACOS_ONLY` UI, and `MARIMO_SANDBOX_HONESTY_NOTICE` (§9.4; §6.5).
+- **MCP Firewall** [`cloak mcp-proxy`]: Stdio JSON-RPC 2.0 proxy blocking outbound secrets (`-32001`), mutating/denied tools (`-32002`), unredactable inbound secrets (`-32003`), and semantic exfiltration/prompt injection (`-32004`) (§6.4; §6.2).
+- **NewmeanPII** [Smart masking, Neural PII]: Opt-in 12.1 MB on-device NER model failing closed (`503 neural_pii_unavailable`) unless degraded regex-only fallback is enabled (emits `X-Cloak-Privacy-Mode: degraded-regex-only`) (§6.1; §5.3).
+- **OpenFace** [ModelTorrent, `cloak-share-worker`, Wave B1]: Multi-mirror HTTPS + Tor v3 `.onion` + offline gzipped ETag snapshot model sharing; opt-in P2P confined by macOS Seatbelt or Linux Landlock ABI v4+ (≥6.7), disabled fail-closed on Windows; 0 MCP tools (§4.3; §3.2).
+- **Orbio Incognito** [`orbio_incognito`, Pack 5]: Zero-network sandboxed attested E2EE worker supporting single-turn text only (`422 capability_unsupported` on streaming/tools/vision/multi-role; never fails over) (§4.1; §4.2; §12.2).
+- **Pearl Inference** [`DoorRoute::Pearl`, `cloak_pearl_*`, `cloak pearl`]: `origin/beta` (Wave #11 `ef7a5465`) cloud rail adding `POST /v1/completions`, persisted Global/EU/Custom residencies & `pearl_tor`, strict dynamic `/models`, zero cross-provider failover, 6 MCP tools (`remote_safe: true`, `remote_propose_safe: false`), and Rust CLI subcommand (§4.1; §9.4; §8.1).
+- **PermissionCenter**: Owner-only grant store governing 5 grantable scopes and permanently hard-blocked scopes (`read_financial_info`, `external_publication`, plus `origin/beta` `modify_security_posture`) plus temporary inference budget holds (§6.5; §6.6; §12.2).
+- **Personal Agent Home** [`cloak_pack_*`, `agent_home.*`]: `origin/beta` (Wave #4 `ab561707`, Stage 5 Antseed `eaba85d7`) control plane introducing 8 canonical `CloakControl` DTOs, `PolicyEpoch` fail-closed drift, `ANY /v1/context/posture`, LocalOnly two-agent handoffs, and 16 FFI ops (§6.6; §6.5; §9.3).
+- **Pirate Face** [`pirateface.co`, `cloak.pirateface.lookup.v1`]: `origin/beta` (Wave #1 `1472bb77`) Spotlight, multi-quant, rescue, and reverse SHA-256 lookup with anti-TOCTOU fingerprinting; upgrades to `OpenFaceWitnessAttested` only on full local OpenFace snapshot match; 0 MCP tools/CLI subcommands (§4.3).
+- **`PolicyEpoch`** [`PolicyEpochStore`, `409 policy_epoch_drift`]: Monotonic counter + JCS `posture_hash` over D1–D6 dimensions; any posture change atomically marks pending Personal Agent Home proposals `Stale` (§6.6; §12.2).
+- **Private Data Mask** [Secret Tripwire, Privacy Shield]: Pre-send secret detector, invisible-Unicode stripper, and reversible alias masker that structurally never rehydrates aliases in `tool_calls` (§6.1; §11.2; §12.2).
+- **Remote MCP lease** [`cloak-rmcp-*`, `domainGrants`]: Time-limited (5–480 min, 32 active cap, `privateCloud` only — blocked in `localOnly`, `anonCloud`, and Offline) token restricted to remote-safe MCP domains over SSH/Tailscale with 4 MiB cap and forced response secret scrubbing (§6.5; §6.2).
+- **Sealed Linux VM Agent Box** [`Pi` agent, `cloak-runner`, Pack 1]: NIC-less ephemeral Linux microVM (`vsock:9050` Tor-only egress, `vsock:8742` Cloak Incognito, `cloak-session-guard.ts`) — full on macOS, partial Hyper-V on Windows, unavailable on Linux (§9.1; §3.2; §6.2).
+- **Secrets & SSH Broker** [`op-remote`, `git-ssh-sign`, `op-broker`]: Host-side 1Password, Git signing, and OpenSSH 8.9+ hostbound timed SSH broker behind Touch ID (macOS), Windows Hello (Windows), or `SO_PEERCRED` + Polkit (Linux); remote tunnels blocked in `LocalOnly`/`AnonCloud`/`Offline` (§7.1; §3.2; §6.2).
+- **SIWA** [`cloak siwa`]: Offline-generated secp256k1 agent identity with RFC 9421 signing and 6 typed `SiwaServiceAction` grants (zero arbitrary byte signing) (§9.2; §6.2).
+- **Spend Guardrails** [`SpendLedger`, `spend_ledger_corrupted`]: Fail-closed USD spend caps (`$0.50`/call, `$5`/day, `$50`/month defaults) with `max_tokens` capping and corrupt-ledger quarantine (§7.2; §5.3).
+- **Tacit / STARFISH v2** [`dev-private-funds`, `cloak_tacit_review`]: Compile-time dev-preview-only (Wave #5 `55d2cf38`, macOS only, prod-excluded) STARFISH v2 archive verifier (no SP1/Ziren ZK checks) and 14-trigger `PrivateFundsLifecycle` teardown (§10.1; §6.5).
+- **Taskmarket** [`cloak taskmarket`, `cloak_tm_*`]: Propose-only bounty/work workflow backed by isolated Local Chat drafts and a 3-layer Two-Way Disclosure Firewall (§9.3; §6.5).
+- **Unified Proposals Inbox** [`app_platform.pending_proposals`]: Read-only `O_NOFOLLOW` scanner (Wave #9 `c3800dee`, 4 MiB cap, `PendingProposalStatus`) aggregating pending human approvals across 6 local stores (Taskmarket, Science, Notebooks, LoRA, Arkhai, plus forward-compatible Agent Home & Yukon) (§6.5).
+- **Yukon Research Workbench** [`yukon.read`, `yukon.preflight_scan`]: `origin/beta` (Wave #3 `d3806043`) `MACOS_ONLY` UI and 3-FFI-op benchmark workbench (0 MCP tools, 0 CLI subcommands, never invokes `yukon` CLI, offline `labinius.fast` check, scrubbed ledger exports) (§9.4; §11.1).
