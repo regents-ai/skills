@@ -26,7 +26,7 @@ PROFILE_LEVEL = {"localOnly": 0, "anonCloud": 1, "privateCloud": 2}
 class RailSpec:
     id: str
     name: str
-    release_status: str  # "origin_main" | "beta_branch"
+    release_status: str  # "origin_main" | "origin_beta"
     min_profile: str
     os_support: tuple[str, ...]
     serves_claude: bool

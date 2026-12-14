@@ -2,10 +2,11 @@
 """Read-only local Regents Cloak environment probe. Standard library only.
 
 Detects host OS, installed `cloak` binary and CLI flavor (macOS Swift 13-cmd vs.
-Windows/Linux Rust 31-cmd on origin/main / 33-cmd on origin/beta with `pearl` + `bench`),
+Windows/Linux Rust 32-cmd on origin/main / 34-cmd on origin/beta with `pearl` + `bench`),
 control socket/pipe presence, optional localhost Cloak Incognito gateway reachability
 (127.0.0.1:<port>), and platform capability posture (verified against origin/main c699dcd9
-+ origin/beta 29151ab8). Makes zero mutations and never prints secret values.
++ origin/beta 29151ab8). Makes zero mutations, refuses HTTP redirects off loopback, and
+never prints secret values.
 
 Usage:
     python3 scripts/cloak_probe.py
@@ -169,11 +170,11 @@ def detect_cli_flavor(binary: str | None) -> dict[str, Any]:
     has_bench = bool(re.search(r"^\s+bench\b", help_text, re.M))
     if has_serve:
         if has_pearl and has_bench:
-            flavor = "rust_cloak_cli_33cmd_beta"
+            flavor = "rust_cloak_cli_34cmd_beta"
         elif has_pearl:
-            flavor = "rust_cloak_cli_32cmd_pearl"
+            flavor = "rust_cloak_cli_33cmd_pearl"
         else:
-            flavor = "rust_cloak_cli_31cmd"
+            flavor = "rust_cloak_cli_32cmd"
     elif has_crypto_status:
         flavor = "macos_swift_cli_13cmd"
     else:
@@ -244,6 +245,22 @@ def query_cloak_status(binary: str | None) -> dict[str, Any] | None:
         return {"error": str(exc)}
 
 
+MAX_RESPONSE_BYTES = 262_144  # 256 KiB cap on loopback gateway responses
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Fail-closed redirect blocker so probes to 127.0.0.1 can never leave loopback."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        raise urllib.error.HTTPError(
+            req.full_url,
+            code,
+            f"Refused HTTP {code} redirect off loopback",
+            headers,
+            fp,
+        )
+
+
 def probe_gateway(port: int, api_key_env: str | None) -> dict[str, Any]:
     result: dict[str, Any] = {"host": "127.0.0.1", "port": port, "listening": False}
     try:
@@ -252,18 +269,20 @@ def probe_gateway(port: int, api_key_env: str | None) -> dict[str, Any]:
     except OSError:
         return result
 
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
 
     # 1. Try Rust cloak-door /healthz (returns 401 unauth / 404 auth on macOS Swift CloakDoor)
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{port}/healthz", method="GET")
         with opener.open(req, timeout=2.0) as resp:
-            body = json.loads(resp.read().decode("utf-8", errors="replace"))
+            body = json.loads(resp.read(MAX_RESPONSE_BYTES).decode("utf-8", errors="replace"))
             result["healthz"] = {"status": resp.status, "body": body}
             result["gateway_flavor"] = "rust_cloak_door"
     except urllib.error.HTTPError as err:
         result["healthz"] = {"status": err.code}
-        if err.code in (401, 404):
+        if 300 <= err.code < 400:
+            result["healthz"]["error"] = "redirect_refused_fail_closed"
+        elif err.code in (401, 404):
             result["gateway_flavor"] = "macos_swift_cloak_door_likely"
     except (OSError, json.JSONDecodeError) as exc:
         result["healthz"] = {"error": str(exc)}
@@ -284,7 +303,7 @@ def probe_gateway(port: int, api_key_env: str | None) -> dict[str, Any]:
             )
             try:
                 with opener.open(req, timeout=4.0) as resp:
-                    payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+                    payload = json.loads(resp.read(MAX_RESPONSE_BYTES).decode("utf-8", errors="replace"))
                     models = [m.get("id") for m in payload.get("data", []) if isinstance(m, dict) and m.get("id")]
                     result["models_check"] = {
                         "status": resp.status,
@@ -293,8 +312,11 @@ def probe_gateway(port: int, api_key_env: str | None) -> dict[str, Any]:
                         "privacy_mode_header": resp.headers.get("X-Cloak-Privacy-Mode"),
                     }
             except urllib.error.HTTPError as err:
-                err_body = err.read().decode("utf-8", errors="replace")[:300]
-                result["models_check"] = {"status": err.code, "error_body": err_body}
+                if 300 <= err.code < 400:
+                    result["models_check"] = {"status": err.code, "error": "redirect_refused_fail_closed"}
+                else:
+                    err_body = err.read(MAX_RESPONSE_BYTES).decode("utf-8", errors="replace")[:300]
+                    result["models_check"] = {"status": err.code, "error_body": err_body}
             except (OSError, json.JSONDecodeError) as exc:
                 result["models_check"] = {"error": str(exc)}
     return result
@@ -317,6 +339,8 @@ def main() -> int:
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     args = parser.parse_args()
+    if not (1 <= args.port <= 65535):
+        parser.error("--port must be between 1 and 65535")
 
     host_os = detect_os()
     binary, candidates = find_cloak_binary(host_os)
