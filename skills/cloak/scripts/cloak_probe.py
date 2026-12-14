@@ -6,7 +6,7 @@ Windows/Linux Rust 32-cmd baseline / 34-cmd on 0.11.0-1115 / 36-cmd on live 0.11
 Cycle 4 origin/main with `home` + `capabilities`),
 control socket/pipe presence, optional localhost Cloak Incognito gateway reachability
 (127.0.0.1:<port>), and platform capability posture (verified against live 0.11.0-1188 9393eabc
-+ Cycle 4 origin/main 3478174c). Makes zero mutations, refuses HTTP redirects off loopback, and
++ Cycle 4 origin/main 70980837). Makes zero mutations, refuses HTTP redirects off loopback, and
 never prints secret values.
 
 Usage:
@@ -95,7 +95,7 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
             "sealed_linux_vm": "partial (Hyper-V HCS requires Win 10/11 >=19041 + VirtualMachinePlatform + Hyper-V Administrators; no zkAPI disk)",
             "local_engines": ["llama-server (CPU + Vulkan + mtmd.dll)"],
             "on_demand_runtime_packs": [],
-            "openface_swarm_p2p": "enabled via cloak-win-sandbox AppContainer (0.11.0-1188 / origin/main @ 3478174c) when supported; disabled fail-closed on 0.11.0-1115",
+            "openface_swarm_p2p": "enabled via cloak-win-sandbox AppContainer (0.11.0-1188 / origin/main @ 70980837) when supported; disabled fail-closed on 0.11.0-1115",
             "aztec_stage1a_sandbox": False,
             "auto_updates": "Tauri updater (Minisign Ed25519 feed; beta .exe currently unsigned)",
             "gateway_healthz": True,

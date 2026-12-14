@@ -2,7 +2,7 @@
 """Deterministic offline Regents Cloak inference-rail compatibility advisor.
 
 Standard library only. Mirrors §4.1 and §4.2 of references/full-skill.md (verified
-against regents-ai/cloak live 0.11.0-1188 Mac Beta [9393eabc] + Cycle 4 origin/main [3478174c]).
+against regents-ai/cloak live 0.11.0-1188 Mac Beta [9393eabc] + Cycle 4 origin/main [70980837]).
 
 Usage:
     python3 scripts/route_advisor.py --example
@@ -384,7 +384,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Pearl sees plaintext over HTTPS (opt-in pearl_tor); account-linked sk-prl-infapi-* key; StorePromptsPosture defaults to UnknownUserDeclared.",
-        caveats="Live on 0.11.0-1188 Mac Beta (origin/main @ 3478174c, Pearl v2): adds POST /v1/completions, persisted Global/EU/Custom residency & pearl_tor, 422 capability guards, 4 MiB SSE cap, strict dynamic GET /models, zero cross-provider failover; Workspace UI is macOS-only.",
+        caveats="Live on 0.11.0-1188 Mac Beta (origin/main @ 70980837, Pearl v2): adds POST /v1/completions, persisted Global/EU/Custom residency & pearl_tor, 422 capability guards, 4 MiB SSE cap, strict dynamic GET /models, zero cross-provider failover; Workspace UI is macOS-only.",
     ),
     RailSpec(
         id="malibu",
@@ -403,7 +403,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Serving hosts see plaintext (non-TEE; all_verified covers weight hashes only); account-linked mp_* Keychain API key.",
-        caveats="Live on 0.11.0-1188 Mac Beta (origin/main @ 3478174c): privateCloudOnly, default glm-5.3-flash-uncensored, enforces n=1 (400 malibu_unsupported_n); Host Workbench UI is macOS-only.",
+        caveats="Live on 0.11.0-1188 Mac Beta (origin/main @ 70980837): privateCloudOnly, default glm-5.3-flash-uncensored, enforces n=1 (400 malibu_unsupported_n); Host Workbench UI is macOS-only.",
     ),
 )
 
