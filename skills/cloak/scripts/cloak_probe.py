@@ -2,11 +2,11 @@
 """Read-only local Regents Cloak environment probe. Standard library only.
 
 Detects host OS, installed `cloak` binary and CLI flavor (macOS Swift 13-cmd vs.
-Windows/Linux Rust 32-cmd baseline / 34-cmd on 0.11.0-1115 origin/main with `pearl` + `bench` /
-36-cmd on Section 3 origin/beta with `home` + `capabilities`),
+Windows/Linux Rust 32-cmd baseline / 34-cmd on 0.11.0-1115 / 36-cmd on live 0.11.0-1188 &
+Cycle 4 origin/main with `home` + `capabilities`),
 control socket/pipe presence, optional localhost Cloak Incognito gateway reachability
-(127.0.0.1:<port>), and platform capability posture (verified against origin/main 5655ab48
-+ origin/beta 4c79328c). Makes zero mutations, refuses HTTP redirects off loopback, and
+(127.0.0.1:<port>), and platform capability posture (verified against live 0.11.0-1188 9393eabc
++ Cycle 4 origin/main 3478174c). Makes zero mutations, refuses HTTP redirects off loopback, and
 never prints secret values.
 
 Usage:
@@ -95,7 +95,7 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
             "sealed_linux_vm": "partial (Hyper-V HCS requires Win 10/11 >=19041 + VirtualMachinePlatform + Hyper-V Administrators; no zkAPI disk)",
             "local_engines": ["llama-server (CPU + Vulkan + mtmd.dll)"],
             "on_demand_runtime_packs": [],
-            "openface_swarm_p2p": "disabled fail-closed on 0.11.0-1115; enabled via cloak-win-sandbox AppContainer on origin/beta (4c79328c) when supported",
+            "openface_swarm_p2p": "enabled via cloak-win-sandbox AppContainer (0.11.0-1188 / origin/main @ 3478174c) when supported; disabled fail-closed on 0.11.0-1115",
             "aztec_stage1a_sandbox": False,
             "auto_updates": "Tauri updater (Minisign Ed25519 feed; beta .exe currently unsigned)",
             "gateway_healthz": True,

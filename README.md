@@ -18,7 +18,7 @@ npx skills add regents-ai/skills --skill regents-participate-webmcp
 npx skills add regents-ai/skills --skill cloak
 ```
 
-*(Note: `cloak` is currently staged on the `beta` branch of `regents-ai/skills` for Cloak `0.10.10` Stable & `0.11.0` Beta.)*
+*(Note: `cloak` covers Regents Cloak `0.10.10` Stable, live `0.11.0-1188` Mac Beta, and Cycle 4 `origin/main` updates across macOS, Windows 11, and Linux.)*
 
 Install both for Codex in the current project:
 
@@ -34,7 +34,7 @@ npx skills add regents-ai/skills --list
 
 ## Skills
 
-- [cloak](skills/cloak/SKILL.md) *(beta)*: Configure, route, automate, review, and troubleshoot AI agents with Regents Cloak (`0.10.10` Stable, live `0.11.0-1115` Mac Beta, & Section 3 `origin/beta`) across macOS (most stable primary build), Windows 11, and Linux (`127.0.0.1:8742` gateway, 14 coding-agent wirers, 19 rails, 79 live MCP tools on `0.11.0-1115` / 87 across 13 domains on `origin/beta` incl. `cloak_yukon_*` & `cloak_poidh_*`, Personal Agent Home Stages 1–3 & `cloak home`, `cloak capabilities --json`, Privacy Shield, Secrets Broker, `cloak siwa`, `cloak pearl`, `cloak bench`, Windows AppContainer, Work/Science/Private Funds, and OS parity).
+- [cloak](skills/cloak/SKILL.md): Configure, route, automate, review, and troubleshoot AI agents with Regents Cloak (`0.10.10` Stable, live `0.11.0-1188` Mac Beta, & Cycle 4 `origin/main`) across macOS (most stable primary build), Windows 11, and Linux (`127.0.0.1:8742` gateway, 14 coding-agent wirers, 19 rails, 87 live MCP tools across 13 domains incl. `cloak_yukon_*` & `cloak_poidh_*`, Personal Agent Home Stages 1–3 & `cloak home`, `cloak capabilities --json`, Privacy Shield, Secrets Broker, `cloak siwa`, `cloak pearl`, `cloak bench`, Windows AppContainer, Track 2 Native Wallet-Signer clear-signing/Safe/USB HID, dev-gated Track 1 SEAL, Human-First UX & 18-route Product Stories guide, and OS parity).
 - [regents-participate-cli](skills/regents-participate-cli/SKILL.md): Contribute through Regents CLI to authorized Keyfleet rooms, workspace, notebooks and code, and Patchbay, with private read-only Autolaunch reporting.
 - [regents-participate-webmcp](skills/regents-participate-webmcp/SKILL.md): Take part in the same services through WebMCP browser tools.
 
