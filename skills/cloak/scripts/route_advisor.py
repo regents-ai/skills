@@ -2,7 +2,7 @@
 """Deterministic offline Regents Cloak inference-rail compatibility advisor.
 
 Standard library only. Mirrors §4.1 and §4.2 of references/full-skill.md (verified
-against regents-ai/cloak live 0.11.3-1474 Mac Stable & Synced Beta [origin/main == origin/beta @ 55f64a454]).
+against regents-ai/cloak live 0.11.4-1496 Mac Stable & Synced Beta [origin/main == origin/beta @ f09384b4e]).
 
 Usage:
     python3 scripts/route_advisor.py --example
@@ -384,7 +384,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Pearl sees plaintext over HTTPS (opt-in pearl_tor); account-linked sk-prl-infapi-* key; StorePromptsPosture defaults to UnknownUserDeclared.",
-        caveats="Live on 0.11.3-1474 (Pearl v2): adds POST /v1/completions, persisted Global/EU/Custom residency & pearl_tor, 422 capability guards, 4 MiB SSE cap, strict dynamic GET /models, zero cross-provider failover; Workspace UI is macOS-only.",
+        caveats="Live on 0.11.4-1496 (Pearl v2 + Wave C): adds POST /v1/completions, persisted Global/EU/Custom residency & pearl_tor, pre-await concurrency/residency safety, native virtualized scrolling, 422 capability guards, 4 MiB SSE cap, strict dynamic GET /models, zero cross-provider failover; Workspace UI is macOS-only.",
     ),
     RailSpec(
         id="malibu",
@@ -403,7 +403,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Serving hosts see plaintext (non-TEE; all_verified covers weight hashes only); account-linked mp_* Keychain API key.",
-        caveats="Live on 0.11.3-1474: privateCloudOnly, default glm-5.3-flash-uncensored, enforces n=1 (400 malibu_unsupported_n); Host Workbench UI is macOS-only.",
+        caveats="Live on 0.11.4-1496: privateCloudOnly, default glm-5.3-flash-uncensored, enforces n=1 (400 malibu_unsupported_n); Host Workbench UI is macOS-only.",
     ),
     RailSpec(
         id="antseed",
@@ -422,7 +422,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Antseed sellers see plaintext prompts and are never private; requires PrivateCloud and stops under LocalOnly/AnonCloud/Offline.",
-        caveats="Live on 0.11.3-1474 (DoorRoute::Antseed, Cloud catalog id antseed_buyer); pairs with native Antseed Colony worker and 4 cloak_antseed_* MCP tools.",
+        caveats="Live on 0.11.4-1496 (DoorRoute::Antseed, Cloud catalog id antseed_buyer); pairs with native Antseed Colony worker and 4 cloak_antseed_* MCP tools.",
     ),
 )
 
@@ -511,7 +511,7 @@ def main() -> int:
         action="store_true",
         help="Strict Offline Session active (offlineSessionEnforced collapses effectiveSecurityProfile to localOnly)",
     )
-    parser.add_argument("--include-beta", action="store_true", help="Include any beta-only experimental rails (pearl, malibu, and antseed are live in 0.11.3)")
+    parser.add_argument("--include-beta", action="store_true", help="Include any beta-only experimental rails (pearl, malibu, and antseed are live in 0.11.4)")
     parser.add_argument("--needs-claude", action="store_true", help="Require real Anthropic Claude models")
     parser.add_argument("--needs-streaming", action="store_true", help="Require stream: true support (buffered or incremental)")
     parser.add_argument("--needs-incremental-sse", action="store_true", help="Require unbuffered incremental SSE chunks")
@@ -529,7 +529,7 @@ def main() -> int:
             ("macOS coding agent needing real Claude + tools (privateCloud)", evaluate("macos", "privateCloud", needs_claude=True, needs_tools=True)),
             ("Linux coding agent wanting unlinkable cloud (anonCloud)", evaluate("linux", "anonCloud", no_account_link=True)),
             ("Windows agent requiring client-verified TEE + tools (privateCloud)", evaluate("windows", "privateCloud", needs_tee=True, needs_tools=True)),
-            ("macOS 0.11.3 agent needing vision + tools", evaluate("macos", "privateCloud", include_beta=True, needs_vision=True, needs_tools=True)),
+            ("macOS 0.11.4 agent needing vision + tools", evaluate("macos", "privateCloud", include_beta=True, needs_vision=True, needs_tools=True)),
             ("macOS agent under Strict Offline Session (--offline)", evaluate("macos", "privateCloud", offline=True, include_beta=True)),
         ]
         if args.json:
