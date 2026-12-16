@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Read-only local Regents Cloak environment probe. Standard library only.
 
-Detects host OS, installed `cloak` binary and CLI flavor (macOS Swift 13-cmd vs.
+Detects host OS, installed `cloak` binary and CLI flavor (macOS Swift 14-cmd on 0.11.5+ / 13-cmd <= 0.11.4 vs.
 Windows/Linux Rust 32-cmd baseline / 34-cmd on 0.11.0-1115 / 36-cmd on live 0.11.5-1517
 (with `home` + `capabilities`),
 control socket/pipe presence, optional localhost Cloak Incognito gateway reachability
 (127.0.0.1:<port>), and platform capability posture (verified against live 0.11.5-1517
-origin/main == origin/beta @ b1bfc8b64; macOS/Linux tag f9a5d9605; Windows tag 4dff71014). Makes zero mutations, refuses HTTP redirects off loopback, and
+origin/main == origin/beta @ fb5a6bef4; macOS/Linux tag f9a5d9605; Windows tag 4dff71014). Makes zero mutations, refuses HTTP redirects off loopback, and
 never prints secret values.
 
 Usage:
@@ -173,9 +173,8 @@ def detect_cli_flavor(binary: str | None) -> dict[str, Any]:
         return {"found": True, "path": binary, "flavor": "unreadable", "error": str(exc)}
 
     has_crypto_status = bool(re.search(r"^\s+crypto-status\b", help_text, re.M))
-    has_serve = bool(re.search(r"^\s+serve\b", help_text, re.M)) and bool(
-        re.search(r"^\s+mcp-bridge\b", help_text, re.M)
-    )
+    has_mcp_bridge = bool(re.search(r"^\s+mcp-bridge\b", help_text, re.M))
+    has_serve = bool(re.search(r"^\s+serve\b", help_text, re.M))
     has_pearl = bool(re.search(r"^\s+pearl\b", help_text, re.M))
     has_bench = bool(re.search(r"^\s+bench\b", help_text, re.M))
     has_home = bool(re.search(r"^\s+home\b", help_text, re.M))
@@ -190,7 +189,7 @@ def detect_cli_flavor(binary: str | None) -> dict[str, Any]:
         else:
             flavor = "rust_cloak_cli_32cmd"
     elif has_crypto_status:
-        flavor = "macos_swift_cli_13cmd"
+        flavor = "macos_swift_cli_14cmd" if has_mcp_bridge else "macos_swift_cli_13cmd"
     else:
         flavor = "unknown"
 

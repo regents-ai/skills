@@ -68,7 +68,7 @@ On-request reference beside the body: [product-stories.md](product-stories.md) �
   - [§10.1 Strict wallet custody boundaries and isolated per-rail wallets](full-skill.md#101-strict-wallet-custody-boundaries-and-isolated-per-rail-wallets) (lines 1025-1049)
   - [§10.2 Cross-rail bridging (Relay.link + Circle CCTP V2), `.cloakvault`, and zkAPI 30-day expiry](full-skill.md#102-cross-rail-bridging-relaylink-circle-cctp-v2-cloakvault-and-zkapi-30-day-expiry) (lines 1050-1067)
 - [§11 Common Agent Hallucinations, Stale Docs, and Anti-Patterns](full-skill.md#11-common-agent-hallucinations-stale-docs-and-anti-patterns) (lines 1068-1120)
-  - [§11.1 Common hallucinations and coding-agent traps (checked against `0.11.5-1517` `b1bfc8b64`)](full-skill.md#111-common-hallucinations-and-coding-agent-traps-checked-against-0115-1517-b1bfc8b64) (lines 1070-1101)
+  - [§11.1 Common hallucinations and coding-agent traps (checked against `0.11.5-1517` `fb5a6bef4`)](full-skill.md#111-common-hallucinations-and-coding-agent-traps-checked-against-0115-1517-fb5a6bef4) (lines 1070-1101)
   - [§11.2 Known stale docs and terminology drift](full-skill.md#112-known-stale-docs-and-terminology-drift) (lines 1102-1120)
 - [§12 Self-Review Checklist (before finishing an agent integration)](full-skill.md#12-self-review-checklist-before-finishing-an-agent-integration) (lines 1121-1158)
   - [§12.1 How to review a Cloak integration](full-skill.md#121-how-to-review-a-cloak-integration) (lines 1123-1128)
