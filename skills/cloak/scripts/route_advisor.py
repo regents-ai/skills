@@ -2,7 +2,7 @@
 """Deterministic offline Regents Cloak inference-rail compatibility advisor.
 
 Standard library only. Mirrors §4.1 and §4.2 of references/full-skill.md (verified
-against regents-ai/cloak live 0.11.0-1188 Mac Beta [9393eabc] + Cycle 4 origin/main [70980837]).
+against regents-ai/cloak live 0.11.3-1474 Mac Stable & Synced Beta [origin/main == origin/beta @ 55f64a454]).
 
 Usage:
     python3 scripts/route_advisor.py --example
@@ -99,7 +99,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=False,
         leaks="Prompt encrypted to attested enclave (E2EE v4 + PQ TLS), but NEAR API key links account/billing; enable nearTor to hide client IP.",
-        caveats="Strict privacy boundary (fails closed 503, never downgrades to non-attested routes); open-weight owned_by == nearai models only; buffered SSE.",
+        caveats="Strict privacy boundary (returns 503 rather than downgrading to non-attested routes); open-weight owned_by == nearai models only; E2EE v4 streaming supported.",
     ),
     RailSpec(
         id="orbio_incognito",
@@ -137,7 +137,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Verified gateway TEE sees locally reworded plaintext; API key links account; proof covers gateway and declared public commit, not model weights.",
-        caveats="Strict privacy boundary (never downgrades); contractual ZDR + per-reply Ed25519 receipt (fails closed if receipt fails); buffered SSE.",
+        caveats="Strict privacy boundary (never downgrades); contractual ZDR + per-reply Ed25519 receipt (blocks reply if receipt verification fails); buffered SSE.",
     ),
     RailSpec(
         id="tempo",
@@ -179,7 +179,7 @@ RAILS: tuple[RailSpec, ...] = (
     ),
     RailSpec(
         id="surplus",
-        name="Surplus (@AskSurplus fail-closed /zdr endpoint)",
+        name="Surplus (@AskSurplus strict /zdr endpoint)",
         release_status="origin_main",
         min_profile="privateCloud",
         os_support=("macos", "windows", "linux"),
@@ -194,7 +194,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Gateway and serving host see locally reworded plaintext; Base USDC wallet or API key links turns; contractual ZDR.",
-        caveats="surplusRequireZDR defaults to true (fail-closed /zdr/v1/chat/completions).",
+        caveats="surplusRequireZDR defaults to true (strict /zdr/v1/chat/completions; blocks if ZDR cannot be enforced).",
     ),
     RailSpec(
         id="opengradient_private",
@@ -270,7 +270,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Standard HTTPS only: serving host and Chutes gateway see plaintext; account-linked API key.",
-        caveats="Enabling chutes_e2ee_enabled fails closed (501 chutes_e2ee_not_configured) everywhere; catalog marks windows: false for E2EE.",
+        caveats="Enabling chutes_e2ee_enabled is blocked (501 chutes_e2ee_not_configured) everywhere; catalog marks windows: false for E2EE.",
     ),
     RailSpec(
         id="prime_inference",
@@ -327,7 +327,7 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Serving host sees plaintext; account-linked; contractual ZDR; TOPLOC proofs are ProofReceivedUnverified.",
-        caveats="Fails closed 503 engy_no_eligible_worker when no worker matches ZDR/region constraints.",
+        caveats="Returns 503 engy_no_eligible_worker when no worker matches ZDR/region constraints.",
     ),
     RailSpec(
         id="deepinfra",
@@ -369,8 +369,8 @@ RAILS: tuple[RailSpec, ...] = (
     ),
     RailSpec(
         id="pearl",
-        name="Pearl Inference (0.11.0 Beta — Global/EU/Custom residency)",
-        release_status="origin_beta",
+        name="Pearl Inference (Global/EU/Custom residency)",
+        release_status="origin_main",
         min_profile="privateCloud",
         os_support=("macos", "windows", "linux"),
         serves_claude=False,
@@ -384,12 +384,12 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Pearl sees plaintext over HTTPS (opt-in pearl_tor); account-linked sk-prl-infapi-* key; StorePromptsPosture defaults to UnknownUserDeclared.",
-        caveats="Live on 0.11.0-1188 Mac Beta (origin/main @ 70980837, Pearl v2): adds POST /v1/completions, persisted Global/EU/Custom residency & pearl_tor, 422 capability guards, 4 MiB SSE cap, strict dynamic GET /models, zero cross-provider failover; Workspace UI is macOS-only.",
+        caveats="Live on 0.11.3-1474 (Pearl v2): adds POST /v1/completions, persisted Global/EU/Custom residency & pearl_tor, 422 capability guards, 4 MiB SSE cap, strict dynamic GET /models, zero cross-provider failover; Workspace UI is macOS-only.",
     ),
     RailSpec(
         id="malibu",
-        name="Malibu Cloud (0.11.0 Beta — https://api.malibu.tech/v1)",
-        release_status="origin_beta",
+        name="Malibu Cloud (https://api.malibu.tech/v1)",
+        release_status="origin_main",
         min_profile="privateCloud",
         os_support=("macos", "windows", "linux"),
         serves_claude=False,
@@ -403,7 +403,26 @@ RAILS: tuple[RailSpec, ...] = (
         payment_unlinkable=False,
         rewords_locally=True,
         leaks="Serving hosts see plaintext (non-TEE; all_verified covers weight hashes only); account-linked mp_* Keychain API key.",
-        caveats="Live on 0.11.0-1188 Mac Beta (origin/main @ 70980837): privateCloudOnly, default glm-5.3-flash-uncensored, enforces n=1 (400 malibu_unsupported_n); Host Workbench UI is macOS-only.",
+        caveats="Live on 0.11.3-1474: privateCloudOnly, default glm-5.3-flash-uncensored, enforces n=1 (400 malibu_unsupported_n); Host Workbench UI is macOS-only.",
+    ),
+    RailSpec(
+        id="antseed",
+        name="Antseed (P2P Buyer — local proxy http://127.0.0.1:8377)",
+        release_status="origin_main",
+        min_profile="privateCloud",
+        os_support=("macos", "windows", "linux"),
+        serves_claude=False,
+        supports_streaming=True,
+        rust_incremental_sse=True,
+        supports_tools=True,
+        supports_vision=False,
+        no_cloud_plaintext=False,
+        client_verified_tee=False,
+        strict_privacy_boundary=False,
+        payment_unlinkable=False,
+        rewords_locally=True,
+        leaks="Antseed sellers see plaintext prompts and are never private; requires PrivateCloud and stops under LocalOnly/AnonCloud/Offline.",
+        caveats="Live on 0.11.3-1474 (DoorRoute::Antseed, Cloud catalog id antseed_buyer); pairs with native Antseed Colony worker and 4 cloak_antseed_* MCP tools.",
     ),
 )
 
@@ -444,11 +463,11 @@ def evaluate(
         if needs_claude and not rail.serves_claude:
             reasons.append("no_real_claude_models (maps aliases to open-weight models on /v1/messages only)")
         if needs_streaming and not rail.supports_streaming:
-            reasons.append("422 capability_unsupported (streaming rejected fail-closed)")
+            reasons.append("422 capability_unsupported (streaming blocked unconditionally)")
         if needs_incremental_sse and (target_os == "macos" or not rail.rust_incremental_sse):
             reasons.append("buffered_sse_only (macOS always buffers SSE; Rust increments only on compat streaming routes)")
         if needs_tools and not rail.supports_tools:
-            reasons.append("422 capability_unsupported (tool calls rejected fail-closed)")
+            reasons.append("422 capability_unsupported (tool calls blocked unconditionally)")
         if needs_vision and not rail.supports_vision:
             reasons.append("vision_not_supported_on_rail")
         if no_account_link and not rail.payment_unlinkable:
@@ -466,7 +485,7 @@ def evaluate(
     os_note = (
         "macOS is the most stable and complete build."
         if target_os == "macos"
-        else f"{target_os} is a fast-follow beta prerelease; it lags macOS and omits zkAPI, MLX, Aztec Stage 1A, and on-demand packs."
+        else f"{target_os} is a fast-follow beta prerelease; it lags macOS and omits zkAPI, MLX, Aztec helper, and on-demand packs."
     )
     return {
         "os": target_os,
@@ -492,7 +511,7 @@ def main() -> int:
         action="store_true",
         help="Strict Offline Session active (offlineSessionEnforced collapses effectiveSecurityProfile to localOnly)",
     )
-    parser.add_argument("--include-beta", action="store_true", help="Include origin/beta 0.11.0 rails (pearl, malibu)")
+    parser.add_argument("--include-beta", action="store_true", help="Include any beta-only experimental rails (pearl, malibu, and antseed are live in 0.11.3)")
     parser.add_argument("--needs-claude", action="store_true", help="Require real Anthropic Claude models")
     parser.add_argument("--needs-streaming", action="store_true", help="Require stream: true support (buffered or incremental)")
     parser.add_argument("--needs-incremental-sse", action="store_true", help="Require unbuffered incremental SSE chunks")
@@ -510,7 +529,7 @@ def main() -> int:
             ("macOS coding agent needing real Claude + tools (privateCloud)", evaluate("macos", "privateCloud", needs_claude=True, needs_tools=True)),
             ("Linux coding agent wanting unlinkable cloud (anonCloud)", evaluate("linux", "anonCloud", no_account_link=True)),
             ("Windows agent requiring client-verified TEE + tools (privateCloud)", evaluate("windows", "privateCloud", needs_tee=True, needs_tools=True)),
-            ("macOS 0.11.0 Beta agent needing vision + tools (include-beta)", evaluate("macos", "privateCloud", include_beta=True, needs_vision=True, needs_tools=True)),
+            ("macOS 0.11.3 agent needing vision + tools", evaluate("macos", "privateCloud", include_beta=True, needs_vision=True, needs_tools=True)),
             ("macOS agent under Strict Offline Session (--offline)", evaluate("macos", "privateCloud", offline=True, include_beta=True)),
         ]
         if args.json:

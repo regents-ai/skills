@@ -2,11 +2,11 @@
 """Read-only local Regents Cloak environment probe. Standard library only.
 
 Detects host OS, installed `cloak` binary and CLI flavor (macOS Swift 13-cmd vs.
-Windows/Linux Rust 32-cmd baseline / 34-cmd on 0.11.0-1115 / 36-cmd on live 0.11.0-1188 &
-Cycle 4 origin/main with `home` + `capabilities`),
+Windows/Linux Rust 32-cmd baseline / 34-cmd on 0.11.0-1115 / 36-cmd on live 0.11.3-1474 &
+Cycle 5.1 with `home` + `capabilities`),
 control socket/pipe presence, optional localhost Cloak Incognito gateway reachability
-(127.0.0.1:<port>), and platform capability posture (verified against live 0.11.0-1188 9393eabc
-+ Cycle 4 origin/main 70980837). Makes zero mutations, refuses HTTP redirects off loopback, and
+(127.0.0.1:<port>), and platform capability posture (verified against live 0.11.3-1474
+origin/main == origin/beta @ 55f64a454). Makes zero mutations, refuses HTTP redirects off loopback, and
 never prints secret values.
 
 Usage:
@@ -37,16 +37,16 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
         "stability": "most_stable_primary",
         "shell": "native SwiftUI/AppKit (Apple Silicon)",
         "note": (
-            "macOS is the primary and most stable Cloak build (Stable 0.10.10-919, 0.11.0 Beta line, "
-            "Sparkle delta updates, Apple notarization, all on-demand runtime packs including Aztec Stage 1A/1B "
-            "and origin/beta macOS 26.2+ Seatbelt mlx_serve)."
+            "macOS is the primary and most stable Cloak build (live synchronized 0.11.3-1474 Stable & Beta, "
+            "Homebrew 0.11.3,1474, macOS 26.0+, Sparkle delta updates, Apple notarization, and all 8 on-demand "
+            "runtime pack definitions including anon_funds_aztec, anon_funds_zama, and macOS 26.2+ Seatbelt mlx_serve)."
         ),
         "capabilities": {
             "zkapi_anon_inference": True,
             "sealed_linux_vm": "full (Apple Virtualization.framework, Pack linux_vm)",
             "local_engines": [
                 "vmlx-swift (MLX)",
-                "mlx_serve (origin/beta macOS 26.2+ Seatbelt)",
+                "mlx_serve (macOS 26.2+ Seatbelt)",
                 "nanoattention",
                 "Metal llama.cpp + libmtmd",
                 "Apple Foundation",
@@ -57,8 +57,9 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
                 "anon_funds_ppv2",
                 "anon_funds_zcash",
                 "anon_funds_aztec",
+                "anon_funds_zama",
                 "orbio_incognito",
-                "mlx_serve (origin/beta, macOS 26.2+)",
+                "mlx_serve (macOS 26.2+)",
             ],
             "openface_swarm_p2p": "enabled (macOS Seatbelt sandbox-exec)",
             "aztec_stage1a_sandbox": True,
@@ -86,30 +87,30 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
         "stability": "fast_follow_beta",
         "shell": "shared Rust core + Tauri v2 (WebView2)",
         "note": (
-            "Windows 11 (windows-0.11.0-beta.1) is a fast-follow prerelease that can lag macOS and omits "
-            "zkAPI, MLX, on-demand runtime packs, OpenFace/Swarm P2P, Aztec Stage 1A, Chutes E2EE, and "
-            "macOS-only Science/Notebook/Yukon/Arkhai/Pearl/IMD/Malibu UIs."
+            "Windows 11 (published windows-0.11.1, with Cycle 5.1 parity merged in CI) is a fast-follow prerelease "
+            "that can lag macOS and omits zkAPI, MLX, on-demand runtime packs, Aztec helper, Chutes E2EE, and "
+            "macOS-only Science/Notebook/Arkhai/Pearl/IMD/Malibu UIs."
         ),
         "capabilities": {
             "zkapi_anon_inference": False,
             "sealed_linux_vm": "partial (Hyper-V HCS requires Win 10/11 >=19041 + VirtualMachinePlatform + Hyper-V Administrators; no zkAPI disk)",
             "local_engines": ["llama-server (CPU + Vulkan + mtmd.dll)"],
             "on_demand_runtime_packs": [],
-            "openface_swarm_p2p": "enabled via cloak-win-sandbox AppContainer (0.11.0-1188 / origin/main @ 70980837) when supported; disabled fail-closed on 0.11.0-1115",
+            "openface_swarm_p2p": "enabled via cloak-win-sandbox AppContainer when supported; blocked if unsupported",
             "aztec_stage1a_sandbox": False,
             "auto_updates": "Tauri updater (Minisign Ed25519 feed; beta .exe currently unsigned)",
             "gateway_healthz": True,
             "os_automation": ["Windows Hello", "HKCU Run --background", "Named Pipe control"],
-            "work_and_science_ui": ["Taskmarket", "Yukon Work tab (origin/beta)", "Arkhai basic quote planner", "Antscan Network (read-only)"],
+            "work_and_science_ui": ["Taskmarket", "Yukon Work tab", "Arkhai quote planner", "Antscan Network (read-only)"],
         },
     },
     "linux": {
         "stability": "fast_follow_beta",
         "shell": "shared Rust core + Tauri v2 (GTK3/WebKitGTK 4.1)",
         "note": (
-            "Linux (linux-0.11.0-beta.1) is a fast-follow prerelease that can lag macOS and omits "
-            "Sealed VM launch (cloak start fails UnsupportedHardware), zkAPI, auto-updates, "
-            "on-demand runtime packs, Aztec Stage 1A, OCR/audio transcription, and macOS-only Work/Science UIs."
+            "Linux (published linux-0.11.1, with Cycle 5.1 parity merged in CI) is a fast-follow prerelease "
+            "that can lag macOS and omits Sealed VM launch (cloak start fails UnsupportedHardware), zkAPI, "
+            "auto-updates, on-demand runtime packs, Aztec helper, OCR/audio transcription, and macOS-only Work/Science UIs."
         ),
         "capabilities": {
             "zkapi_anon_inference": False,
@@ -264,7 +265,7 @@ MAX_RESPONSE_BYTES = 262_144  # 256 KiB cap on loopback gateway responses
 
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Fail-closed redirect blocker so probes to 127.0.0.1 can never leave loopback."""
+    """Strict redirect blocker so probes to 127.0.0.1 can never leave loopback."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
         raise urllib.error.HTTPError(
@@ -296,7 +297,7 @@ def probe_gateway(port: int, api_key_env: str | None) -> dict[str, Any]:
     except urllib.error.HTTPError as err:
         result["healthz"] = {"status": err.code}
         if 300 <= err.code < 400:
-            result["healthz"]["error"] = "redirect_refused_fail_closed"
+            result["healthz"]["error"] = "redirect_blocked_off_loopback"
         elif err.code in (401, 404):
             result["gateway_flavor"] = "macos_swift_cloak_door_likely"
     except (OSError, json.JSONDecodeError) as exc:
@@ -328,7 +329,7 @@ def probe_gateway(port: int, api_key_env: str | None) -> dict[str, Any]:
                     }
             except urllib.error.HTTPError as err:
                 if 300 <= err.code < 400:
-                    result["models_check"] = {"status": err.code, "error": "redirect_refused_fail_closed"}
+                    result["models_check"] = {"status": err.code, "error": "redirect_blocked_off_loopback"}
                 else:
                     err_body = err.read(MAX_RESPONSE_BYTES).decode("utf-8", errors="replace")[:300]
                     result["models_check"] = {"status": err.code, "error_body": err_body}
