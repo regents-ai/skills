@@ -2,11 +2,11 @@
 """Read-only local Regents Cloak environment probe. Standard library only.
 
 Detects host OS, installed `cloak` binary and CLI flavor (macOS Swift 13-cmd vs.
-Windows/Linux Rust 32-cmd baseline / 34-cmd on 0.11.0-1115 / 36-cmd on live 0.11.4-1496
+Windows/Linux Rust 32-cmd baseline / 34-cmd on 0.11.0-1115 / 36-cmd on live 0.11.5-1517
 (with `home` + `capabilities`),
 control socket/pipe presence, optional localhost Cloak Incognito gateway reachability
-(127.0.0.1:<port>), and platform capability posture (verified against live 0.11.4-1496
-origin/main == origin/beta @ f09384b4e, built from 4e971593c). Makes zero mutations, refuses HTTP redirects off loopback, and
+(127.0.0.1:<port>), and platform capability posture (verified against live 0.11.5-1517
+origin/main == origin/beta @ b1bfc8b64; macOS/Linux tag f9a5d9605; Windows tag 4dff71014). Makes zero mutations, refuses HTTP redirects off loopback, and
 never prints secret values.
 
 Usage:
@@ -37,8 +37,8 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
         "stability": "most_stable_primary",
         "shell": "native SwiftUI/AppKit (Apple Silicon)",
         "note": (
-            "macOS is the primary and most stable Cloak build (live synchronized 0.11.4-1496 Stable & Beta, "
-            "Homebrew 0.11.4,1496, macOS 26.0+, Sparkle delta updates, Apple notarization, and all 8 on-demand "
+            "macOS is the primary and most stable Cloak build (live synchronized 0.11.5-1517 Stable & Beta, "
+            "Homebrew 0.11.5,1517, macOS 26.0+, Sparkle delta updates, Apple notarization, Cloak Agent v1, and all 8 on-demand "
             "runtime pack definitions including anon_funds_aztec, anon_funds_zama, and macOS 26.2+ Seatbelt mlx_serve)."
         ),
         "capabilities": {
@@ -87,7 +87,7 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
         "stability": "fast_follow_beta",
         "shell": "shared Rust core + Tauri v2 (WebView2)",
         "note": (
-            "Windows 11 (live published windows-0.11.4) is a fast-follow prerelease "
+            "Windows 11 (live published windows-0.11.5 with Cloak Agent v1 AppContainer confinement) is a fast-follow prerelease "
             "that can lag macOS and omits zkAPI, MLX, on-demand runtime packs, Aztec helper, Chutes E2EE, and "
             "macOS-only Science/Notebook/Arkhai/Pearl/IMD/Malibu UIs."
         ),
@@ -96,9 +96,9 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
             "sealed_linux_vm": "partial (Hyper-V HCS requires Win 10/11 >=19041 + VirtualMachinePlatform + Hyper-V Administrators; no zkAPI disk)",
             "local_engines": ["llama-server (CPU + Vulkan + mtmd.dll)"],
             "on_demand_runtime_packs": [],
-            "openface_swarm_p2p": "enabled via cloak-win-sandbox AppContainer when supported; blocked if unsupported",
+            "openface_swarm_p2p": "enabled via cloak-win-sandbox AppContainer (spawn_in_appcontainer) when supported; blocked if unsupported",
             "aztec_stage1a_sandbox": False,
-            "auto_updates": "Tauri updater (Minisign Ed25519 .sig + SHA256SUMS.txt; Authenticode .exe signing pending)",
+            "auto_updates": "Tauri updater (minisigned windows/beta-update.json + .sig + SHA256SUMS.txt; Authenticode .exe signing pending)",
             "gateway_healthz": True,
             "os_automation": ["Windows Hello", "HKCU Run --background", "Named Pipe control"],
             "work_and_science_ui": ["Taskmarket", "Yukon Work tab", "Arkhai quote planner", "Antscan Network (read-only)"],
@@ -108,7 +108,7 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
         "stability": "fast_follow_beta",
         "shell": "shared Rust core + Tauri v2 (GTK3/WebKitGTK 4.1)",
         "note": (
-            "Linux (live published linux-0.11.4) is a fast-follow prerelease "
+            "Linux (live published linux-0.11.5 with Cloak Agent v1 & Taskmarket 10x) is a fast-follow prerelease "
             "that can lag macOS and omits Sealed VM launch (cloak start fails UnsupportedHardware), zkAPI, "
             "auto-updates, on-demand runtime packs, Aztec helper, OCR/audio transcription, and macOS-only Work/Science UIs."
         ),
