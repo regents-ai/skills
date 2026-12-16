@@ -87,7 +87,7 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
         "stability": "fast_follow_beta",
         "shell": "shared Rust core + Tauri v2 (WebView2)",
         "note": (
-            "Windows 11 (published windows-0.11.1, with Cycle 5.1 parity merged in CI) is a fast-follow prerelease "
+            "Windows 11 (live published windows-0.11.3 with Cycle 5.1 parity) is a fast-follow prerelease "
             "that can lag macOS and omits zkAPI, MLX, on-demand runtime packs, Aztec helper, Chutes E2EE, and "
             "macOS-only Science/Notebook/Arkhai/Pearl/IMD/Malibu UIs."
         ),
@@ -108,7 +108,7 @@ PLATFORM_POSTURE: dict[str, dict[str, Any]] = {
         "stability": "fast_follow_beta",
         "shell": "shared Rust core + Tauri v2 (GTK3/WebKitGTK 4.1)",
         "note": (
-            "Linux (published linux-0.11.1, with Cycle 5.1 parity merged in CI) is a fast-follow prerelease "
+            "Linux (live published linux-0.11.3 with Cycle 5.1 parity) is a fast-follow prerelease "
             "that can lag macOS and omits Sealed VM launch (cloak start fails UnsupportedHardware), zkAPI, "
             "auto-updates, on-demand runtime packs, Aztec helper, OCR/audio transcription, and macOS-only Work/Science UIs."
         ),

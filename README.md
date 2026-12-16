@@ -18,7 +18,7 @@ npx skills add regents-ai/skills --skill regents-participate-webmcp
 npx skills add regents-ai/skills --skill cloak
 ```
 
-*(Note: `cloak` covers Regents Cloak live `0.11.3 (1474)` Mac Stable & synced Beta plus Cycle 5.1 parity across macOS, Windows 11 `windows-0.11.1`, and Linux `linux-0.11.1`.)*
+*(Note: `cloak` covers Regents Cloak live `0.11.3 (1474)` Mac Stable & synced Beta plus live `windows-0.11.3` and `linux-0.11.3` prereleases with Cycle 5.1 parity across macOS, Windows 11, and Linux.)*
 
 Install both for Codex in the current project:
 
@@ -34,7 +34,7 @@ npx skills add regents-ai/skills --list
 
 ## Skills
 
-- [cloak](skills/cloak/SKILL.md): Configure, route, automate, review, and troubleshoot AI agents with Regents Cloak (live `0.11.3 (1474)` Mac Stable & synced Beta, plus Windows `windows-0.11.1` and Linux `linux-0.11.1` prereleases with Cycle 5.1 parity) across macOS (most stable primary build), Windows 11, and Linux (`127.0.0.1:8742` gateway, 14 coding-agent wirers, 20 routes / 19 cloud routes, 129 live MCP tools across 16 reviewed domains, 1-Click Paranoid Mode Phase 2, NVIDIA Nemotron-3.5-Decision-8B & 4-category Local Models tabs, OpenFace 10x Hub, Local PQC Audit, Personal Agent Home Stages 1–3 & `cloak home`, `cloak capabilities --json`, Privacy Shield, Secrets Broker, `cloak siwa`, `cloak pearl`, `cloak bench`, Windows AppContainer, Native Wallet-Signer Phase 2, promoted Private previews [PQAI Ethereum `hegota-devnet-0` + EIP-8182, SEAL Sepolia, Tacit/STARFISH V2, Zama Sepolia, Aztec `zk.money` UI with on-demand pack], Human-First UX & 18-route Product Stories guide, and OS parity).
+- [cloak](skills/cloak/SKILL.md): Configure, route, automate, review, and troubleshoot AI agents with Regents Cloak (live `0.11.3 (1474)` Mac Stable & synced Beta, plus live `windows-0.11.3` and `linux-0.11.3` prereleases with Cycle 5.1 parity) across macOS (most stable primary build), Windows 11, and Linux (`127.0.0.1:8742` gateway, 14 coding-agent wirers, 20 routes / 19 cloud routes, 129 live MCP tools across 16 reviewed domains, 1-Click Paranoid Mode Phase 2, NVIDIA Nemotron-3.5-Decision-8B & 4-category Local Models tabs, OpenFace 10x Hub, Local PQC Audit, Personal Agent Home Stages 1–3 & `cloak home`, `cloak capabilities --json`, Privacy Shield, Secrets Broker, `cloak siwa`, `cloak pearl`, `cloak bench`, Windows AppContainer, Native Wallet-Signer Phase 2, promoted Private previews [PQAI Ethereum `hegota-devnet-0` + EIP-8182, SEAL Sepolia, Tacit/STARFISH V2, Zama Sepolia, Aztec `zk.money` UI with on-demand pack], Human-First UX & 18-route Product Stories guide, and OS parity).
 - [regents-participate-cli](skills/regents-participate-cli/SKILL.md): Contribute through Regents CLI to authorized Keyfleet rooms, workspace, notebooks and code, and Patchbay, with private read-only Autolaunch reporting.
 - [regents-participate-webmcp](skills/regents-participate-webmcp/SKILL.md): Take part in the same services through WebMCP browser tools.
 
